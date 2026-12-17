@@ -1,0 +1,10 @@
+# 本地运行检查产物（日志、缓存、依赖与截图）
+/output/runtime-check/
+
+# 编辑器与系统生成的文件
+.vs/
+.idea/
+*.csproj.user
+Thumbs.db
+Desktop.ini
+.DS_Store

@@ -1,0 +1,80 @@
+using Godot;
+using System;
+using System.Linq;
+static class Checks
+{
+    const float Dt=1f/60;
+    static int failures;
+    static void Expect(bool ok,string name){
+        if(!ok){failures++;GD.PrintErr("FAIL "+name);}
+        else GD.Print("PASS "+name);
+    }
+    static Battle Target(float mark=0){
+        Battle b=new();b.Begin(5);b.Doors.Clear();
+        b.Foes.Add(new(Role.King,new(2,1),1){SpawnTime=0,Stagger=30,Mark=mark});
+        b.Player.Pos=new(0,1);
+        return b;
+    }
+    static void Advance(Battle b,Command c,int n){
+        for(int i=0;i<n;i++)b.Step(Dt,c);
+    }
+    static void FightTests()
+    {
+        Vector2 goal=new(2,1);
+        foreach(bool marked in new[]{false,true})foreach(bool ult in new[]{false,true}){
+            Battle b=Target(marked?4:0);var king=b.Boss;
+            b.Player.Energy=4;
+            b.Step(Dt,new(Vector2.Zero,goal,R:ult,E:!ult));
+            Advance(b,new(Vector2.Zero,goal),70);
+            Expect(king.Health-king.Life==(ult?312:120)*(marked?2:1)&&king.Mark==0&&b.Player.Energy==(ult?0:4),$"wave mark={marked} ult={ult}");
+        }
+        var a=Target();var h=a.Player;
+        Advance(a,new(Vector2.Zero,goal,Swing:true),21);
+        Expect(a.Boss.Health-a.Boss.Life==86&&h.Combo==1,"one swing, one damage");
+        a=Target();Advance(a,new(Vector2.Zero,new(-4,1),Swing:true),24);
+        Expect(a.Boss.Life==a.Boss.Health,"whiff");
+        a=Target();a.Player.Energy=3;Advance(a,new(Vector2.Zero,goal,R:true),25);
+        Expect(a.Player.Energy==3&&a.Player.Action==Move.Free,"ultimate requires four");
+        a=Target();a.Boss.Stagger=0;
+        for(int i=0;i<115;i++)a.Step(Dt,new(Vector2.Zero,goal,Guard:a.Boss.Intent==Intent.Wind&&a.Boss.Clock<.12f));
+        Expect(a.Player.Life==900&&a.Player.Counter>0&&a.Boss.Stance==70,"perfect window");
+        a.Step(Dt,new(Vector2.Zero,goal,E:true));Advance(a,new(Vector2.Zero,goal),25);
+        Expect(a.Boss.Stance==50&&a.Player.Energy==1,"perfect E no energy loop");
+        a=Target();a.Boss.Stagger=0;
+        Advance(a,new(Vector2.Zero,goal,Guard:true),112);
+        Expect(a.Player.Life==855&&a.Player.Counter==0,"early block");
+        a=Target();a.Boss.Stagger=0;Advance(a,new(Vector2.Zero,new(-5,1),Guard:true),112);
+        Expect(a.Player.Life==750,"rear hit not blocked");
+        a=Target();a.Player.Life=1;a.Boss.Stagger=0;Advance(a,new(Vector2.Zero,goal),180);
+        Expect(a.Player.Life==0&&a.Cause=="无面天王","death source");
+        a=Target();a.Player.Gifts.Add(Gift.Echo);Advance(a,new(Vector2.Zero,goal,E:true),61);
+        Expect(a.Boss.Life==a.Boss.Health-180,"echo once");
+        a=Target();a.Player.Gifts.Add(Gift.Hammer);Advance(a,new(Vector2.Zero,goal,Held:true),60);
+        Advance(a,new(Vector2.Zero,goal),34);
+        Expect(a.Boss.Life==a.Boss.Health-240&&a.Boss.Stance==88,"heavy");
+    }
+    static void Cards(){
+        var random=new Random(57);
+        bool good=true;
+        for(int j=0;j<100;j++){
+            Fighter h=new();
+            for(int i=0;i<4;i++){
+                var cards=Blessings.Deal(h.Gifts,random);
+                good&=cards.Length==3&&cards.Distinct().Count()==3;
+                foreach(Gift g in cards){
+                    good&=!h.Has(g)&&(Blessings.Book[(int)g].Requires is not Gift r||h.Has(r));
+                }
+                h.Gifts.Add(cards[random.Next(3)]);
+            }
+        }
+        Expect(good,"400 card offers, no duplicates or missing prerequisites");
+    }
+    public static void Run(Main main){
+        try{
+            FightTests();Cards();
+            for(int i=0;i<4;i++)try{Autoplay.Route(i);}catch(Exception e){Expect(false,e.Message);}
+        }catch(Exception e){Expect(false,e.ToString());}
+        GD.Print("MINGYU checks failed: "+failures);
+        main.GetTree().Quit(failures>0?1:0);
+    }
+}

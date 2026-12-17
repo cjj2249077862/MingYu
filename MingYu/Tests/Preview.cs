@@ -1,0 +1,42 @@
+using System;
+using System.Linq;
+using Godot;
+public partial class Main
+{
+    int preview=-1;
+    string previewPath;
+    void SetupPreview(string[] args){
+        if(!args.Contains("--qa-preview"))return;
+        preview=0;previewPath=args[^1];
+    }
+    void CapturePreview(){
+        if(preview<0)return;
+        preview++;
+        if(preview<6||preview%6!=0)return;
+        string[] scenes={"title","fight","crowd","king","pick","guide"};
+        int i=preview/6-1;
+        if(DisplayServer.GetName()!="headless"){
+            using var image=GetViewport().GetTexture().GetImage();
+            GD.Print("Screenshot ",scenes[i]," ",image.SavePng(previewPath+"/"+scenes[i]+".png"));
+        }
+        Command cmd;
+        switch(i){
+            case 0:
+                Begin(1,fresh:true);
+                cmd=new(Vector2.Zero,new(0,-4),true);
+                for(int j=0;j<175;j++)Fight.Step(1/60f,cmd with{Swing=j>=164});
+                RoomIntro=0;PageAge=9;break;
+            case 1:
+                Begin(3,practice:true,fresh:true);
+                for(int j=0;j<115;j++)Fight.Step(1/60f,new(Vector2.Zero,new(0,-4),R:j==81));
+                RoomIntro=0;break;
+            case 2:
+                Begin(5,practice:true,fresh:true);
+                for(int j=0;j<108;j++)Fight.Step(1/60f,new(Vector2.Zero,new(1,-2)));
+                RoomIntro=0;break;
+            case 3: Begin(1,fresh:true);Complete();break;
+            case 4: Title();SetPage(Screen.Guide);break;
+            default:GetTree().Quit();break;
+        }
+    }
+}
