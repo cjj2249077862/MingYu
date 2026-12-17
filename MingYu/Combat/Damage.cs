@@ -1,0 +1,80 @@
+using Godot;
+using System;
+using static System.MathF;
+
+sealed partial class Battle
+{
+    void Hurt(Mob source, int damage, bool canGuard)
+    {
+        var h = Player;
+        if (h.Invincible > 0 || h.Life <= 0) return;
+        Vector2 toward = Dir(source.Pos - h.Pos, h.Face);
+        bool facing = h.Face.Dot(toward) > .33f;
+        if (Training && source.Boss && canGuard) h.Guard.Record(h.Action == Move.Guard, facing);
+        if (canGuard && h.Action == Move.Guard && facing)
+        {
+            if (h.Guard.Perfect)
+            {
+                h.Guard.Close(); h.Counter = 1.2f; h.GiveEnergy(); h.Invincible = .18f;
+                Fx(Effect.Defend, h.Pos + toward * .79f, 2.4f, .37f, 0xffcf59);
+                Fx(Effect.Text, h.Pos, 1, .85f, 0xffdb79, "完美格挡");
+                if (h.Has(Gift.Shatter)) { source.Mark = 4; if (!source.Tough) source.Stagger = .8f; }
+                Break(source, 30);
+                if (source.Tough)
+                {
+                    SlowMotion.Start();
+                    Fx(Effect.Sparks, h.Pos + toward * .82f, 1, .44f, 0xffcb54, end: toward);
+                }
+                SoundAt(source.Tough ? Sound.Parry : Sound.Ding);
+                Freeze(.092f, .16f);
+                return;
+            }
+            float cost = h.Has(Gift.Iron) ? 15 : 25;
+            if (h.Stamina >= cost)
+            {
+                h.Stamina -= cost; h.EnergyRegen = .6f; damage = (int)Round(damage * .3f);
+                Fx(Effect.Hit, h.Pos + toward * .4f, 1, .23f, 0x88d6ed);
+                SoundAt(Sound.Guard);
+            }
+            else
+            {
+                h.Stun = .4f; h.Action = Move.Free; Fx(Effect.Text, h.Pos, 1, .75f, 0xff7952, "失衡");
+            }
+        }
+        h.Life = Math.Max(0, h.Life - damage); h.Invincible = .48f; h.Flash = .28f; h.Combo = 0;
+        h.Pos = Bounds(h.Pos - toward * .23f);
+        Cause = EnemyName(source.Kind);
+        Fx(Effect.Damage, h.Pos, 1, .57f, 0xff613d, "−" + damage);
+        SoundAt(Sound.Hurt); Shake?.Invoke(.14f);
+        if (h.Life == 0) SlowMotion.Reset();
+        if (h.Life == 0 && Training) { h.Life = 900; Fx(Effect.Text, h.Pos, 1, 1, 0xffdb79, "练习 · 复原"); }
+    }
+    public static string EnemyName(Role role) => role switch { Role.Pike => "枪卫", Role.Blade => "刀鬼", Role.Caster => "投符鬼", Role.Elite => "巡街统领", _ => "无面天王" };
+    void Break(Mob e, int amount)
+    {
+        if (!e.Alive || !e.Boss || e.Intent == Intent.Broken) return;
+        e.Stance = Max(0, e.Stance - amount);
+        if (e.Stance > 0) return;
+        e.Intent = Intent.Broken; e.Clock = 2.5f; e.Next = false;
+        Fx(Effect.Text, e.Pos, 1, 1, 0xffd354, "破势"); SoundAt(Sound.Crack);
+    }
+    void Deal(Mob e, int value, Vector2 force, bool active = true, bool gold = false)
+    {
+        if (!e.Alive) return;
+        if (e.Intent == Intent.Broken) value = (int)Round(value * 1.25f);
+        e.Life = Max(0, e.Life - value); e.Shock = .126f;
+        if (active) { Player.ComboLeft = 2.5f; Player.Best = Math.Max(Player.Best, ++Player.Combo); }
+        if (!e.Tough)
+        {
+            e.Kick += force * (e.Light ? 1 : .32f);
+            if (e.Light && force.Length() > 1.8f)
+            {
+                e.Stagger = .28f; if (force.Length() > 9) e.Air = .39f;
+                e.Intent = Intent.Track; e.Clock = .28f;
+            }
+        }
+        Fx(Effect.Hit, e.Pos, gold ? 1.6f : .8f, .2f, gold ? 0xffbd29 : 0xffdd84);
+        Fx(Effect.Damage, e.Pos + new Vector2(rand.NextSingle() * .44f - .22f, e.Boss ? -1.45f : 0), gold ? 1.25f : 1, .63f, gold ? 0xffca48 : 0xfff4db, value.ToString());
+        if (!e.Alive) { Kills++; Fx(Effect.Smash, e.Pos, 1.4f, .52f, 0x392c49, "", Dir(force, e.Face)); }
+    }
+}
