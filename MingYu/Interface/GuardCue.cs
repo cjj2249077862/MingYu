@@ -9,7 +9,7 @@ partial class Hud
             B.SlowMotion.WorldAhead(H.Invincible) >= boss.TimeToHit) return;
         var point = P(H.Pos);
         float x = MathF.Round(point.X);
-        float y = MathF.Round(point.Y + (point.Y < 639 ? 61 : -135));
+        float y = MathF.Round(point.Y + (point.Y < (B.Duel ? 710 : 639) ? 61 : -135));
         const float w = 116;
         Box(x - w / 2, y - 22, w, 44, Black, .95f);
         Frame(x - w / 2, y - 22, w, 44, Gold, 1, 2);

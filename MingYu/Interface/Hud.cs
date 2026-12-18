@@ -64,6 +64,8 @@ partial class Hud : Node2D
         Box(x - 3, y - 3, w + 6, h + 6, Black, .95f); Frame(x - 3, y - 3, w + 6, h + 6, Gold, .53f, 1);
         Box(x, y, w, h, 0x332b34); Box(x, y, w * Clamp(pct), h, col); Box(x, y, w * Clamp(pct), 2, 0xffefc3, .39f);
     }
+    internal static readonly Rect2 KingStatus = new(874,11,544,35);
+
     void Status()
     {
         if (H.Flash > 0)
@@ -88,11 +90,20 @@ partial class Hud : Node2D
         }
         else
         {
-            Label(Rooms.Label(B.Stage, B.Hard), 1542, 46, 31, Cream, 2, true);
+            // Keep both meters in one shallow strip, clear of the raised hand.
+            Label(Rooms.Label(B.Stage, B.Hard), 1542, 36, 27, Cream, 2, true);
             if (B.Boss is Mob king)
             {
-                Label(king.Intent == Intent.Broken ? "无面天王  ·  破势" : "无面天王", 800, 32, 30, Cream, 1, true);
-                Bar(558, 61, 484, 13, king.Life / king.Health, 0xde3d28); Bar(648, 84, 304, 6, king.Stance / 100, 0xf1ae40);
+                float x = KingStatus.Position.X + 150;
+                Label("无面天王", x-16, 29, 31, Cream, 2, true);
+                Bar(x, 15, 390, 13, king.Life / king.Health, 0xde3d28);
+                Bar(x, 36, 299, 6, king.Stance / 100, 0xf1ae40);
+                if (king.Intent == Intent.Broken) Label("破势", x+352, 46, 23, Gold, 1, true);
+                else
+                {
+                    Line(x+312, 39, x+381, 39, Gold, 1, .65f);
+                    Diamond(x+386, 39, 4, Gold);
+                }
             }
         }
         Box(1556, 29, 21, 36, Red); Label(B.Training ? "试" : B.Stage.ToString(), 1566, 46, 15, Cream, 1);

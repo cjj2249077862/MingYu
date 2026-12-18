@@ -1,10 +1,10 @@
 using Godot;
 using static System.MathF;
 
-// One set of animation curves drives the fist, torso, lead foot, bell and
-// chain. The game clock owns both contact and the hold on a successful hit.
-readonly record struct CounterPose(float Load = 0, float Strike = 0, float Release = 0, float Step = 0,
-    float Recoil = 0, float Kneel = 0, float Fracture = 0, Vector2 Shove = default, bool Punch = false)
+// The player clip, bell follow-through and enemy reaction share the same
+// contact. The game clock also owns the hold on a successful hit.
+readonly record struct CounterPose(float Load = 0, float Strike = 0, float Release = 0,
+    float Recoil = 0, float Kneel = 0, float Fracture = 0, Vector2 Shove = default)
 {
     public float Extension => Strike * (1 - Release);
     public float Tension => Max(Load, Extension);
@@ -15,8 +15,7 @@ readonly record struct CounterPose(float Load = 0, float Strike = 0, float Relea
         float linear = Mathf.Clamp((age - .067f) / (CounterImpact.Contact - .067f), 0, 1);
         float strike = linear * linear;
         float release = Mathf.SmoothStep(CounterImpact.Contact + .044f, .42f, age);
-        float step = Mathf.SmoothStep(0, CounterImpact.Contact, age);
-        return new(wind * (1 - strike), strike, release, step, Punch: true);
+        return new(wind * (1 - strike), strike, release);
     }
 
     public static CounterPose Reaction(Mob e)
@@ -36,15 +35,5 @@ readonly record struct CounterPose(float Load = 0, float Strike = 0, float Relea
             fracture = (.74f + .26f * Sin(PI * Min(1, fallen / .31f))) * recover;
         }
         return new(Recoil: kick * power, Kneel: down, Fracture: fracture, Shove: e.RecoilDir * (.29f * kick));
-    }
-
-    // Weapon geometry is in the king's local frame (+X forward). The red
-    // bevel at the far end of the blade touches the ground at this rotation.
-    public static readonly Vector3 FallenHand = new(.46f, .48f, .54f);
-    public static readonly Vector3 FallenBlade = new(0, -.52f, -PI / 2 - .10f);
-    public static Vector2 SwordTip(Vector2 origin, Vector2 facing, float size)
-    {
-        Vector3 p = (FallenHand + Basis.FromEuler(FallenBlade) * new Vector3(.26f, 2.14f, 0)) * size;
-        return origin + facing * p.X + new Vector2(-facing.Y, facing.X) * p.Z;
     }
 }

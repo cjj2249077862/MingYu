@@ -14,6 +14,7 @@ sealed class FollowCamera
     // Keep the simulation's awareness rectangle independent from the shot.
     // The same combat replay must still produce the same attacks and damage.
     public Vector2 Shot { get; private set; } = Home;
+    bool templeEntered;
     static float NorthLimit(Site site) => site switch
     {
         Site.Crossroads => -5.23f, Site.LanternRow => -3.94f, Site.SealedCourt => -4.79f,
@@ -24,6 +25,8 @@ sealed class FollowCamera
     public void Reset(Battlefield field)
     {
         Center = Home;
+        templeEntered = false;
+        if (field.Site == Site.OldTemple) { Shot = TempleFrame.Drill; return; }
         Shot = new(0, Max(field.Site == Site.Stairway ? -3.56f : -4.24f, NorthLimit(field.Site)));
     }
 
@@ -51,6 +54,19 @@ sealed class FollowCamera
             FollowAxis(focus.Y, 1.45f, field.Z - 5.05f) + Home.Y);
         Center = Center.Lerp(target, 1 - Exp(-10.6f * dt));
         if (Center.DistanceSquaredTo(target) < .000001f) Center = target;
+        if (field.Site == Site.Sanctuary && enemies != null)
+        {
+            foreach (var e in enemies)
+            {
+                if (!e.Boss || !e.Alive) continue;
+                templeEntered = true;
+                Shot = TempleFrame.Focus(Center, Shot, focus, e.Pos, dt);
+                return;
+            }
+            // Allow the normal approach, then hold the shot on the final fall.
+            if (!templeEntered) Shot = Center;
+            return;
+        }
         float line = NorthLimit(field.Site);
         if (line == Home.Y) { Shot = Center; return; }
         // Frame the facades at entry. Ease back to normal as the fight

@@ -47,6 +47,7 @@ public partial class Main : Node3D
     void ShowEffect(Notice n)
     {
         if (n.Kind == Effect.Fracture) View.GroundHit.Strike(n, Fight.WorldClock);
+        if (n.Kind == Effect.Defend) View.Repel(n.TargetId,Fight.WorldClock);
         Hud.Spawn(n);
     }
     void Title()
@@ -233,6 +234,9 @@ public partial class Main : Node3D
         if (Hud == null || exiting) return;
         float dt = Math.Min(.05f, (float)delta);
         if (pressure != null && pressure.Measure()) { Shutdown(); return; }
+        if (lionShot >= 0) { LionStudy(); return; }
+        if (guardShot >= 0) { GuardStudy(); return; }
+        if (duelMovie) { DuelTour(); if (exiting) return; }
         if (combatMovie) { CombatTour(); if (exiting) return; }
         if (artMovie) { ArtTour(); if (exiting) return; }
         if (fieldMovie) { FieldTour(); if (exiting) return; }

@@ -17,7 +17,7 @@ static class StreetLight
         // The local .NET player also runs after a clean checkout without an
         // editor import. Exported builds use Godot's remapped textures.
         string path = Root + name + ".png";
-        if (!OS.HasFeature("editor")) return GD.Load<Texture2D>(path);
+        if (ArtSource.Imported) return GD.Load<Texture2D>(path);
         using var source = Image.LoadFromFile(path);
         source.GenerateMipmaps();
         return ImageTexture.CreateFromImage(source);
@@ -78,6 +78,7 @@ static class StreetLight
         Paint.SetShaderParameter("lamplight", map);
         Paint.SetShaderParameter("jade", site == Site.SpiritMarket);
     }
+    public static void Crown(float phase) => Paint.SetShaderParameter("crown_heat", phase);
     public static void Tick(float clock) => Paint.SetShaderParameter("wind", clock);
     public static void Ember(Vector3 at, float power) =>
         Paint.SetShaderParameter("ember", new Vector4(at.X, at.Y, at.Z, power));

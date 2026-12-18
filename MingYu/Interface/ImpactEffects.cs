@@ -45,7 +45,7 @@ partial class Hud
         if (n.Marked) ShatterGold(n, age, fade);
         if (broken)
         {
-            // Seven broken arcs echo the segments of the king's crown.
+            // The seven impact arcs are a short accent inside the broken wheel.
             float r = scale * (48 + 100 * burst);
             for (int i = 0; i < 7; i++)
             {
@@ -109,7 +109,7 @@ partial class Hud
 
     void SwordImpact(Notice n, float age, float fade)
     {
-        var tip = View.SwordTip(n.At, n.To);
+        var tip = View.SwordRest ?? n.At;
         float t = Clamp(age / .13f);
         var d = (tip - n.At).Normalized();
         Ellipse(tip, .27f + 1.82f * (1 - fade * fade * fade), n.Tint, fade * .71f, 4 * fade);

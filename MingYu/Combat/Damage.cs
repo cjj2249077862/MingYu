@@ -16,7 +16,9 @@ sealed partial class Battle
             if (h.Guard.Perfect)
             {
                 h.Guard.Close(); h.Counter = Fighter.CounterWindow; h.GiveEnergy(); h.Invincible = .18f;
-                Fx(Effect.Defend, h.Pos + toward * .79f, 2.4f, .37f, 0xffcf59);
+                // Identify the weapon that met the bell even in a packed wave.
+                Effects?.Invoke(new(Effect.Defend, h.Pos + toward * .79f, default, 2.4f, .37f,
+                    0xffcf59, TargetId: source.Id));
                 Fx(Effect.Text, h.Pos, 1, .85f, 0xffdb79, "完美格挡");
                 if (h.Has(Gift.Shatter)) { source.Mark = 4; if (!source.Tough) source.Stagger = .8f; }
                 Break(source, 30);

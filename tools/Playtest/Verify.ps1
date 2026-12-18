@@ -1,5 +1,5 @@
 # Test our zip from its own copy. Both storage and .NET lookup are isolated.
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.5')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.13')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $archive = Join-Path $root "output/playtest/MingYu-$Version-Win64.zip"
@@ -24,7 +24,7 @@ function Test-PlaytestRun([string]$Name, [string[]]$Options, [string[]]$Expected
     $log = Join-Path $run "$Name.log"
     $launch = @('--log-file', ('"' + $log + '"'), '--audio-driver','Dummy') + $Options
     $p = Start-Process -FilePath $player.FullName -WorkingDirectory $run -ArgumentList $launch -WindowStyle Hidden -PassThru
-    if (!$p.WaitForExit(100000)) { throw "Test timed out. Inspect PID $($p.Id) and $log" }
+    if (!$p.WaitForExit(180000)) { throw "Test timed out. Inspect PID $($p.Id) and $log" }
     if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $log)) { throw "Game failed ($($p.ExitCode)). See $log" }
     $details = [IO.File]::ReadAllText($log)
     if ($details -match 'ERROR:|WARNING:|SCRIPT ERROR:|\bFAIL\b|Unhandled exception') { throw "See $log" }
@@ -50,17 +50,23 @@ try {
         $before[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
         [Environment]::SetEnvironmentVariable($key,$vars[$key],'Process')
     }
-    Test-PlaytestRun 'checks' @('--headless','--quit-after','5','--','--qa-check') @(
-        'MINGYU checks failed: 0','ROUTE 0 WIN','ROUTE 1 WIN','ROUTE 2 WIN','ROUTE 3 WIN')
+    $sevenRooms = [version]$Version -ge [version]'0.1.7'
+    $lastRoute = if ($sevenRooms) { 7 } else { 3 }
+    $checks = @('MINGYU checks failed: 0') + @(0..$lastRoute | ForEach-Object { "ROUTE $_ WIN" })
+    Test-PlaytestRun 'checks' @('--headless','--quit-after','5','--','--qa-check') $checks
     $hostLog = [IO.File]::ReadAllText($trace)
     if (!$hostLog.Contains('Executing as a self-contained app') -or
         !$hostLog.Contains((Join-Path $data 'coreclr.dll'))) { throw 'Did not load the local runtime' }
     $env:DOTNET_HOST_TRACE = '0'
     $window = @('--windowed','--position','-6000,-5000','--resolution','1280x720')
     Test-PlaytestRun 'title' ($window + @('--quit-after','100')) @('Godot Engine','OpenGL')
-    Test-PlaytestRun 'tour' ($window + @('--quit-after','2800','--','--qa-tour',('"' + $run + '"'))) @(
-        'CROWD PASS','PRACTICE PASS','GUARD PASS','COUNTER PASS normal','COUNTER PASS gold','COUNTER PASS break',
-        'UI Win room 5','TOUR PASS')
+    $tourChecks = @('CROWD PASS','PRACTICE PASS','GUARD PASS','COUNTER PASS normal','COUNTER PASS gold','COUNTER PASS break','TOUR PASS')
+    if ($sevenRooms) {
+        $tourChecks += @('FIELD PASS','NIGHT PASS','NIGHT CAMPAIGN PASS','UI Win room 7')
+    } else {
+        $tourChecks += 'UI Win room 5'
+    }
+    Test-PlaytestRun 'tour' ($window + @('--quit-after','4800','--','--qa-tour',('"' + $run + '"'))) $tourChecks
     Test-PlaytestRun 'combat' ($window + @('--fixed-fps','60','--quit-after','900','--','--qa-combat',('"' + $run + '"'))) @(
         'TAKE 3 frame=582 hits=21 kills=6 life=900','TAKE 4 frame=738 hits=12 kills=12 life=900','COMBAT TOUR PASS')
     if ([version]$Version -ge [version]'0.1.5') {
@@ -69,6 +75,11 @@ try {
         Test-PlaytestRun 'arts' ($window + @('--fixed-fps','60','--quit-after','1550','--','--qa-arts',('"' + $run + '"'))) @(
             'CLIP 0 Soul/1','CLIP 1 Soul/5','CLIP 2 Orbit/1','CLIP 3 Orbit/5',
             'CLIP 4 Mountain/1','CLIP 5 Mountain/5','ART TOUR PASS')
+    }
+    if ([version]$Version -ge [version]'0.1.8') {
+        Test-PlaytestRun 'market' ($window + @('--fixed-fps','60','--quit-after','2100','--','--qa-market',('"' + $run + '"'))) @(
+            'MARKET Crossroads','MARKET LanternRow','MARKET SealedCourt','MARKET Bridgehead','MARKET Causeway',
+            'MARKET AgainstFlow','MARKET SpiritMarket','MARKET Playhouse','MARKET Stairway','MARKET TOUR PASS')
     }
 }
 finally {

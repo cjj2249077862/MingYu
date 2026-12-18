@@ -1,6 +1,6 @@
 # Run from PowerShell. Only the staging copy is imported, exported and branded.
 param(
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.5',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.13',
     [string]$Editor = 'D:\coder\soft\godot\Godot_v4.7.2_mono_console.exe'
 )
 $ErrorActionPreference = 'Stop'
@@ -40,6 +40,8 @@ foreach ($folder in 'Art','Audio','Combat','Interface','Run','Tests') {
     Get-ChildItem -LiteralPath (Join-Path $source $folder) -File -Filter '*.cs' | Copy-Item -Destination $target
 }
 Copy-Item -LiteralPath (Join-Path $source 'Art/Market') -Destination (Join-Path $project 'Art/Market') -Recurse
+Copy-Item -LiteralPath (Join-Path $source 'Art/Lion') -Destination (Join-Path $project 'Art/Lion') -Recurse
+Copy-Item -LiteralPath (Join-Path $source 'Art/Guardians') -Destination (Join-Path $project 'Art/Guardians') -Recurse
 foreach ($name in 'Main.cs','Main.tscn','MingYu.csproj') {
     Copy-Item -LiteralPath (Join-Path $source $name) -Destination $project
 }

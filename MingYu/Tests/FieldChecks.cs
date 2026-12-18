@@ -154,7 +154,10 @@ static partial class FieldChecks
         }
         expect(safe,"all routes keep the hero and cursor aligned when crossing the near rail");
         camera.Reset(Battlefield.Dojo);
-        expect(Close(camera.Shot,Home),"training temple resets the north-facing shot");
+        var fixedShot = camera.Shot;
+        camera.Track(Battlefield.Dojo, new(0,6), 1);
+        expect(Close(camera.Center,Home) && Close(fixedShot, TempleFrame.Drill) &&
+            Close(fixedShot,camera.Shot), "temple drill holds its raised frame throughout the fight");
         bool compact = true;
         foreach (var drill in new[] { CrowdDrill.Melee, CrowdDrill.Gather, CrowdDrill.Toll, CrowdDrill.Compact })
         {

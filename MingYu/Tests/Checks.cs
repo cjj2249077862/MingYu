@@ -91,6 +91,8 @@ static class Checks
         try
         {
             FightTests();
+            LionChecks.Run(main, Expect);
+            GuardChecks.Run(main, Expect);
             ParryChecks.Run(Expect);
             CounterTimeChecks.Run(Expect);
             ImpactChecks.Run(Expect);

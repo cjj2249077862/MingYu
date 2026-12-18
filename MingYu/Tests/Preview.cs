@@ -13,6 +13,27 @@ public partial class Main
             GetWindow().Borderless = true;
             GetWindow().Size = new Vector2I(1920,1080);
         }
+        if (args.Contains("--qa-duels"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            if (args[^1] != "--qa-duels") previewPath = args[^1];
+            duelMovie = true;
+            return;
+        }
+        if (args.Contains("--qa-guardians"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            previewPath = args[^1];
+            guardShot = 0;
+            return;
+        }
+        if (args.Contains("--qa-lion"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            previewPath = args[^1];
+            lionShot = 0;
+            return;
+        }
         if (args.Contains("--qa-load"))
         {
             RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
