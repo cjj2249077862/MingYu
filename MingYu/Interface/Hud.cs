@@ -99,9 +99,7 @@ partial class Hud : Node2D
         if (H.Combo > 1) { Label(H.Combo.ToString(), 1477, 167, 64, Gold, 2, true); Label("连击", 1490, 180, 25, Cream, 0, true); Line(1422, 206, 1422 + 117 * H.ComboLeft / 2.5f, 198, Gold, 3); }
         int index = H.Arts.Active ? ArtStatus() : 0;
         foreach (var gift in H.Gifts) Label("◆  " + Blessings.Name(gift), 26, 135 + index++ * 30, 18, Gold);
-        Skill(697, "Q", "锁魂", H.CoolQ, false);
-        Skill(800, "E", H.Counter > 0 ? "反击" : "震魂", H.Counter > 0 ? 0 : H.CoolE, H.Counter > 0);
-        Skill(903, "R", H.Energy == 4 ? "归寂" : $"{H.Energy} / 4", H.Energy == 4 ? 0 : -1, H.Energy == 4);
+        SkillBar();
         if (B.Training)
         {
             Box(18, 811, 413, 69, Black, .8f);
@@ -169,62 +167,25 @@ partial class Hud : Node2D
         if (B.Training || Game.RoomIntro > 0 && H.Combo == 0 && B.Kills == 0)
         {
             float alpha = B.Training ? 1 : Mathf.SmoothStep(0, .64f, Game.RoomIntro);
-            Box(511, 729, 578, 44, Black, .74f * alpha);
-            Label(hint, 800, 751, 20, Cream, 1, a: alpha);
+            CombatHint(hint, alpha);
         }
     }
-    void Skill(float x, string key, string text, float cd, bool lit)
+    void CombatHint(string text, float alpha = 1)
     {
-        int shade = lit ? Gold : cd != 0 ? 0x98a3ad : 0xf5c379;
-        bool caption = B.Training || cd > 0 || lit || Page == Screen.Pause;
-        if (lit) Halo(new(x,831), 95, 0xfa8c20,.5f);
-        Box(x - 44, 790, 88, 89, Black, .91f); Frame(x - 44, 790, 88, 89, shade, lit ? 1 : .76f, lit ? 3 : 1);
-        Box(x - 18, 775, 36, 30, Black); Box(x - 16, 777, 32, 26, cd != 0 ? shade : Cream);
-        Label(key, x, 790, 18, Black, 1, false, 1, false);
-        float mid = caption ? 826 : 837;
-        if (key == "R") Insignia(x, mid, caption ? 22 : 28, shade);
-        else if (key == "Q")
-        {
-            Vector2 along = new Vector2(1,-1).Normalized();
-            var origin = new Vector2(x,mid);
-            for (int i = -1; i <= 1; i++)
-            {
-                var p = origin + along * ((caption ? 14 : 18) * i);
-                float half = caption ? 4.5f : 5.8f;
-                var a = p - along * half;
-                var b = p + along * half;
-                DrawArc(a, 5, PI*.25f, PI*1.25f, 10, C(shade), 3.6f, true);
-                DrawArc(b, 5, PI*1.25f, PI*2.25f, 10, C(shade), 3.6f, true);
-                var v = along.Orthogonal() * 5;
-                DrawLine(a-v,b-v,C(shade),3.6f,true);
-                DrawLine(a+v,b+v,C(shade),3.6f,true);
-            }
-            for (int j=-1;j<=1;j+=2)
-                DrawLine(origin+along*(4*j),origin+along*(15*j),C(shade),3,true);
-        }
-        else
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                float top = mid - 16 + Abs(i-1) * 2;
-                Box(x - 15 + i * 8, top, 6.5f, mid-2-top, shade);
-            }
-            DrawColoredPolygon([new(x-15,mid), new(x+15,mid), new(x+12,mid+8),
-                new(x+9,mid+16), new(x-8,mid+16), new(x-14,mid+9)], C(shade));
-            Line(x-19,mid+3,x-9,mid-6,Black,10);
-            Line(x-19,mid+3,x-9,mid-6,shade,6);
-            Line(x-18,mid+2,x-9,mid+13,shade,6);
-            if (!caption) Box(x-9,mid+18,19,5,shade);
-        }
-        if (lit) Frame(x - 47, 787, 94, 95, Gold, .34f + .23f * Sin(T * 8), 3);
-        if (caption) Label(cd > 0 ? cd.ToString("0.0") + "s" : text, x, 858, 19, shade, 1);
+        // Keep the bottom edge clear of the player and the guard prompt.
+        const int size = 19;
+        float w = body.GetStringSize(text, HorizontalAlignment.Left, -1, size).X + 36;
+        Box(800 - w / 2, 830, w, 36, Black, .68f * alpha);
+        Label(text, 800, 848, size, Cream, 1, a: alpha);
     }
+
     public override void _Draw()
     {
         ClearButtons();
         Ambience();
         if (Page is Screen.Fight or Screen.Pause)
         {
+            PlaceMarkers();
             CounterLight(); ArtAuras(); WeaponEffects(); DrawNumbers(); NightCues(); Telegraphs(); Feedback(); Bearings(); Status(); GuardCue();
         }
         if (Page != Screen.Fight) Menus();

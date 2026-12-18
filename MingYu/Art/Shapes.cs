@@ -14,9 +14,11 @@ internal sealed class Shapes
     readonly List<int> indices = new();
     static readonly Vector3 Sun = new Vector3(-.42f, .83f, .35f).Normalized();
 
-    public enum Surface { Solid, Slate, Canal, Plank, Brass, Silk, Lantern, Porcelain, Paver }
+    public enum Surface { Solid, Slate, Canal, Plank, Brass, Silk, Lantern, Porcelain, Paver, Carving, Embers }
     public Surface Finish;
-    Vector2 Tag => new(-(int)Finish, 0);
+    // UV.y carries the height of the lantern's fixed hook for wind sway.
+    public float Hook;
+    Vector2 Tag => new(-(int)Finish, Hook);
 
     public static Color C(int rgb, float k = 1) => new(Math.Clamp((rgb >> 16) * k / 255f, 0, 1), Math.Clamp(((rgb >> 8) & 255) * k / 255f, 0, 1), Math.Clamp((rgb & 255) * k / 255f, 0, 1));
     void Add(Vector3 p, Vector3 normal, Color color, Vector2 tex)
@@ -62,6 +64,25 @@ internal sealed class Shapes
         Add(d, normal, paint, new(rect.Position.X, rect.End.Y));
         Face(n);
     }
+    // The two round motifs share the top half of Inlays.png. Project
+    // them as disks in XZ, never as flat squares over the paving joints.
+    public void Medallion(Vector3 center, float radius, bool peony, int tint = 0xffffff)
+    {
+        var col = C(tint);
+        var origin = new Vector2(peony ? 2.75f : 2.2495f, .242f);
+        int count = radius > 2.5f ? 80 : 44;
+        int start = points.Count;
+        Add(center, Vector3.Up, col, origin);
+        for (int j = 0; j <= count; j++)
+        {
+            float a = j * Tau / count;
+            var dir = Vector2.FromAngle(a);
+            var tex = origin + dir * new Vector2(.239f, .234f);
+            Add(center + new Vector3(dir.X, 0, dir.Y) * radius, Vector3.Up, col, tex);
+            if (j == 0) continue;
+            indices.Add(start); indices.Add(start + j); indices.Add(start + j + 1);
+        }
+    }
     public ArrayMesh Bake()
     {
         using var data = new Godot.Collections.Array();
@@ -78,8 +99,12 @@ internal sealed class Shapes
     }
     public static MeshInstance3D Attach(Node3D parent, Mesh mesh, Vector3 pos = default, bool shadow = true)
     {
-        var part = new MeshInstance3D { Mesh = mesh, Position = pos,
-            CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.DoubleSided : GeometryInstance3D.ShadowCastingSetting.Off };
+        var part = new MeshInstance3D
+        {
+            Mesh = mesh,
+            Position = pos,
+            CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.DoubleSided : GeometryInstance3D.ShadowCastingSetting.Off
+        };
         parent.AddChild(part); return part;
     }
     public void Box(float x, float y, float z, float w, float h, float d, int color, float yaw = 0, float top = 1.08f)

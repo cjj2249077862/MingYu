@@ -73,6 +73,7 @@ sealed class Fighter
 {
     public const float PunchTime = .20f, UltimateTime = .35f, PullTime = .15f;
     public const float HeavyTime = .22f, FinisherTime = .26f, ChargeTime = .70f;
+    public const float PullCooldown = 6, PunchCooldown = 5, CounterWindow = 1.2f;
     public Vector2 Pos, Face = Vector2.Up, Locked, Target, DodgeDir;
     public int Life = 900, Energy, Chain, Combo, Hits, Best, StrikeId;
     public readonly GuardState Guard = new();

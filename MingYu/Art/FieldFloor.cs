@@ -37,12 +37,14 @@ internal sealed partial class Arena
             m.Tri(W(a, -.018f), W(b, -.018f), W(Vector2.Zero, -.018f), colors.Line, .91f);
             m.Quad(W(a), W(b), W(b + n * .84f), W(a + n * .84f), colors.Line);
             int count = (int)Ceiling(a.DistanceTo(b) / 1.36f);
+            if (field.Site is Site.Crossroads or Site.LanternRow) m.Finish = Shapes.Surface.Carving;
             for (int j = 0; j < count; j++)
             {
                 Vector2 at = a.Lerp(b, (j + .5f) / count) + n * .41f;
                 m.Box(at.X, -.236f, at.Y, a.DistanceTo(b) / count - .023f, .54f, .83f,
                     colors.Edge, (b - a).Angle(), F(.91f, 1.1f));
             }
+            m.Finish = Shapes.Surface.Solid;
             m.Box(a.X + n.X * .28f, .03f, a.Y + n.Y * .28f, .78f, .055f, .78f, colors.Edge, Pi4);
             m.Box(a.X + n.X * .28f, .061f, a.Y + n.Y * .28f, .46f, .02f, .46f, colors.Accent, Pi4);
             Beam(a - n * .14f, b - n * .14f, .012f, .074f, colors.Accent);

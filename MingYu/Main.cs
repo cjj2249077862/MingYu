@@ -75,6 +75,7 @@ public partial class Main : Node3D
     {
         Begin(Rooms.Siege, practice: true, fresh: true);
         Fight.ArrangeCrowd(drill);
+        View.FrameEntry(Fight);
     }
     void Complete()
     {

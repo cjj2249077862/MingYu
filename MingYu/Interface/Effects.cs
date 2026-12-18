@@ -103,9 +103,8 @@ partial class Hud
         foreach (var e in B.Foes)
         {
             if (e.Lamp) { LampSign(e); continue; }
-            Vector2 q = P(e.Pos, e.Boss ? 5.3f : e.Tough ? 3.95f : e.Kind == Role.Pike ? 3.59f : 3.13f);
-            if (e.Kind == Role.Weaver) q = P(e.Pos, 4.2f);
-            else if (!e.Boss && (e.Life < e.Health || e.Tough || e.Intent == Intent.Wind))
+            var q = markers.GetValueOrDefault(e);
+            if (ShowBar(e))
                 Bar(q.X - 24, q.Y, 48, 4, e.Life / e.Health, e.Bound ? 0xff68b1 : 0xf75139);
             if (e.Mark > 0) { Diamond(q.X, q.Y - 12, 7, Gold); Diamond(q.X, q.Y - 12, 3, Black); }
             if (e.Intent is not (Intent.Wind or Intent.Strike)) continue;
@@ -157,7 +156,7 @@ partial class Hud
         if (B.Training || B.Foes.Count > 8) Ellipse(H.Pos, .72f, Jade, .5f, 1.65f);
         if (H.Action == Move.Guard) Ellipse(H.Pos, 1.27f, H.Guard.Perfect ? Gold : Jade, .92f, 6, H.Face.Angle() - 1.2f, H.Face.Angle() + 1.2f, .65f);
         if (H.Action == Move.Charge) Ellipse(H.Pos, 1.03f, H.Full ? Gold : Cream, .95f, 5, 0, Max(.005f, H.ChargePower * Tau));
-        if (H.Counter > 0) Ellipse(H.Pos, 1.25f, Gold, .9f, 3, 0, Max(.01f, H.Counter * Tau / 1.2f));
+        if (H.Counter > 0) Ellipse(H.Pos, 1.25f, Gold, .9f, 3, 0, Max(.01f, H.Counter * Tau / Fighter.CounterWindow));
     }
     void Feedback()
     {

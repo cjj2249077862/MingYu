@@ -9,6 +9,7 @@ sealed class FightView
 {
     readonly Node3D root = new();
     readonly ArenaGallery scenery;
+    readonly DriftingLeaves leaves;
     readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, KeepAspect = Camera3D.KeepAspectEnum.Width, Size = 27, Near = 11, Far = 48 };
     readonly Figure hero;
     readonly BronzeBell bell;
@@ -29,6 +30,7 @@ sealed class FightView
     public float Scale => 1600 / camera.Size;
     public Vector2 BellAt;
     public Vector2 BellPixel => Project(BellAt, bell.Center.Y);
+    public Vector3 BellCenter => bell.Center;
     public Vector2 FistPixel => Project(new(hero.Fist.X, hero.Fist.Z), hero.Fist.Y);
     public Vector2 SwordTip(Vector2 pos, Vector2 face) => CounterPose.SwordTip(pos, face, looks[Role.King].Size);
     public IReadOnlyList<Vector3> Lamps => scenery.Lights;
@@ -38,6 +40,7 @@ sealed class FightView
         parent.AddChild(root);
         StreetLight.Install(root);
         scenery = new(root);
+        leaves = new(root);
         scenery.Show(Battlefield.Dojo);
         foreach (Role k in Enum.GetValues<Role>()) if (k != Role.Lantern) looks[k] = new(k);
         hero = new(root, looks[Role.Hero], Role.Hero); bell = new(root); trail = new(root);
@@ -47,6 +50,7 @@ sealed class FightView
     }
     public void Clear()
     {
+        hero.ResetCloth();
         camera.Size = FollowCamera.Width;
         drift = new(0, -.48f);
         spirits?.Clear();
@@ -64,6 +68,25 @@ sealed class FightView
     }
     public Vector2? HandPoint(Mob e) => cast.TryGetValue(e, out var a)
         ? Project(new(a.Hand.X, a.Hand.Z), a.Hand.Y) : null;
+    public Vector2 MaskBar(Mob e)
+    {
+        float height = e.Kind switch
+        {
+            Role.King => 5.3f, Role.Weaver => 4.2f, Role.Pike => 3.59f,
+            Role.Elite => 3.95f, _ => 3.13f
+        };
+        var q = Project(e.Pos, height);
+        if (!cast.TryGetValue(e, out var actor)) return q;
+        var pose = actor.MaskTransform;
+        // A tilted or airborne mask can reach above the resting mark.
+        // Use the screen-highest horn, not a fixed number above the feet.
+        for (int s = -1; s <= 1; s += 2)
+        {
+            var tip = pose * new Vector3(-.055f,.53f,s*.36f);
+            q.Y = Min(q.Y, Project(new(tip.X,tip.Z),tip.Y).Y-12);
+        }
+        return q;
+    }
     public Vector2? StaffPoint(Mob e)
     {
         if (!cast.TryGetValue(e, out var figure)) return null;
@@ -82,7 +105,13 @@ sealed class FightView
     }
     public void Draw(Battle b, float t, float dt, bool title, bool shake)
     {
-        scenery.Show(title ? Battlefield.Dojo : b.Field);
+        var site = title ? Battlefield.Dojo : b.Field;
+        // T-1/2/3 keep their compact training marks, while T-4 explicitly
+        // preserves the original greybox for comparison.
+        if (site.Site == Site.OldMarket && b.Formation != CrowdDrill.Compact)
+            site = site with { Site = Site.Crossroads };
+        scenery.Show(site);
+        leaves.Draw(site, (float)b.WorldClock);
         float worldDt = dt * b.SlowMotion.Rate;
         WorldTime += worldDt;
         StreetLight.Tick(WorldTime);
@@ -161,9 +190,9 @@ sealed class FightView
         }
         if (b.Orbit.Count > 0 || b.Mountain.Rank == 5) (spirits ??= new(root)).Draw(b);
         else spirits?.Clear();
-        PosePlayer(b.Player, t, title);
+        PosePlayer(b.Player, t, title, title ? WorldTime : (float)b.WorldClock);
     }
-    void PosePlayer(Fighter h, float t, bool title)
+    void PosePlayer(Fighter h, float t, bool title, float clothTime)
     {
         float lift = .84f + .046f * Sin(t * 3), reach = 1.23f, angle = .44f, tilt = .34f, push = 0, raise = 0;
         bool block = h.Action == Move.Guard;
@@ -208,9 +237,11 @@ sealed class FightView
         var body = motion.Turn != 0 ? h.Face.Rotated(motion.Turn) : h.Face;
         float size = MountainState.Scale(h);
         if (size > 1) lift += .64f * (size - 1);
-        hero.Pose(h.Pos, body, h.Stepping ? h.Stride : t, h.Stepping ? 1 : 0, push, raise, 0, motion.Jump, h.Flash * 4, block, counter, motion);
+        hero.Pose(h.Pos, body, h.Stepping ? h.Stride : t, h.Stepping ? 1 : 0, push, raise, 0,
+            motion.Jump, h.Flash * 4, block, counter, motion, clothTime: clothTime);
         bell.Place(hero.Hand, W(BellAt, lift), dir, tilt, Focus > .08f || counter.Tension > .12f,
             Max(counter.Tension, motion.Tension), motion, h.Age, size);
         trail.Sample(h, bell.Center, dir);
+        StreetLight.Ember(bell.Center, Max(.27f * motion.Heat, .135f * Abs(motion.Whip)));
     }
 }

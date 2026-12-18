@@ -10,12 +10,9 @@ sealed class BellTrail
     readonly List<Point> points = new(12);
     readonly List<Point> curve = new(40);
     readonly ImmediateMesh mesh = new();
-    readonly StandardMaterial3D paint = new()
+    readonly ShaderMaterial paint = new()
     {
-        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        VertexColorUseAsAlbedo = true
+        Shader = GD.Load<Shader>("res://Art/Market/FireTrail.gdshader")
     };
     int stroke = -1;
     public BellTrail(Node3D root) => Shapes.Attach(root, mesh, shadow: false);
@@ -48,12 +45,7 @@ sealed class BellTrail
         if (points.Count < 2) return;
         Interpolate();
         float fade = 1 - Mathf.SmoothStep(end, end + duration, age);
-        Strip(-.42f, .58f, 0xfa5918, .38f * fade);
-        Strip(-.24f, .49f, 0xff8021, .57f * fade);
-        Strip(-.05f, .39f, 0xffae30, .64f * fade);
-        Strip(.18f, .255f, 0xfff4b5, .99f * fade);
-        Strip(-.19f, -.161f, 0xffdc68, .88f * fade);
-        Strip(.484f, .53f, 0xffda71, .83f * fade);
+        Ribbon(fade);
     }
 
     void Interpolate()
@@ -76,18 +68,20 @@ sealed class BellTrail
         curve.Add(points[^1]);
     }
 
-    void Strip(float inner, float outer, int color, float strength)
+    void Ribbon(float fade)
     {
-        var c = Shapes.C(color);
         mesh.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip, paint);
+        mesh.SurfaceSetColor(new(1,1,1,fade));
         for (int i = 0; i < curve.Count; i++)
         {
-            var point = curve[i];
+            var p = curve[i];
             float t = i / (curve.Count - 1f);
-            c.A = strength * (.09f + .91f * Sqrt(t));
-            mesh.SurfaceSetColor(c);
-            mesh.SurfaceAddVertex(point.Center + point.Width * Mathf.Lerp(outer, inner, Sqrt(t)));
-            mesh.SurfaceAddVertex(point.Center + point.Width * outer);
+            var center = p.Center + p.Width * (.29f - .21f*t);
+            var half = p.Width * (.69f * Sqrt(t));
+            mesh.SurfaceSetUV(new(t,0));
+            mesh.SurfaceAddVertex(center - half);
+            mesh.SurfaceSetUV(new(t,1));
+            mesh.SurfaceAddVertex(center + half);
         }
         mesh.SurfaceEnd();
     }

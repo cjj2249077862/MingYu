@@ -21,6 +21,8 @@ sealed class Figure
     readonly Role role;
     public Vector3 Hand { get; private set; }
     public Vector3 Fist { get; private set; }
+    public Transform3D MaskTransform => head.GlobalTransform;
+    public void ResetCloth() => cloth?.Reset();
     public Vector3 StaffTip => weapon.GlobalTransform * new Vector3(0, role == Role.Caster ? 2.06f : 2.48f, 0);
     public static Vector3 W(Vector2 p, float h = 0) => new(p.X, h, p.Y);
     public Figure(Node3D parent, Costume c, Role kind)
@@ -65,7 +67,7 @@ sealed class Figure
     }
     public void Pose(Vector2 pos, Vector2 dir, float clock, float walk, float push, float raise, float down, float air, float stun,
         bool guard = false, CounterPose counter = default, AttackPose attack = default, float roll = 0, float flinch = 0,
-        EnemyPose enemy = default)
+        EnemyPose enemy = default, float clothTime = 0)
     {
         Root.Position = W(pos);
         Frame.Position = W(counter.Shove, air + .044f * Abs(Sin(clock * 11)) * walk);
@@ -187,6 +189,6 @@ sealed class Figure
                 }
             }
         }
-        cloth?.Pose(Torso.Transform, dir, clock, walk, drive, attack);
+        cloth?.Pose(Torso.Transform, dir, clothTime, walk, drive, attack);
     }
 }

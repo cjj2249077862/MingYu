@@ -95,7 +95,6 @@ partial class Hud
             B.Lamps != null ? "循青火破三灯   ·   灯碎时震退周围鬼兵" :
             B.Play != null ? "金线换位   ·   斜纹圈要闪避   ·   杀傀儡断线" :
             "鼓面亮起可按 G 提前引敌   ·   击鼓越多评价越高";
-        Box(511, 729, 578, 44, Black, .74f);
-        Label(hint, 800, 751, 20, Cream, 1);
+        CombatHint(hint);
     }
 }

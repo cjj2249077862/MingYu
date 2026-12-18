@@ -15,6 +15,7 @@ sealed partial class Battle
         Formation = drill;
         Doors.Clear();
         Field = Battlefield.Small;
+        Camera.Reset(Field);
         if (drill == CrowdDrill.Compact)
         {
             PlanWave(true);

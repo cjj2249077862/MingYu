@@ -35,8 +35,8 @@ internal sealed partial class Arena
                     var b = At(l + gap - inset, z + inset, .009f);
                     var c = At(r + gap - inset, z + .31f - inset, .009f);
                     var d = At(r + inset, z + .31f - inset, .009f);
-                    m.Quad(a,b,c,d,0x435062,F(.85f,1.03f));
-                    m.Quad(a,b,b.Lerp(c,.064f),a.Lerp(d,.064f),0x596577);
+                    m.Quad(a, b, c, d, 0x435062, F(.85f, 1.03f));
+                    m.Quad(a, b, b.Lerp(c, .064f), a.Lerp(d, .064f), 0x596577);
                 }
                 foreach (int sign in Sides)
                 {
@@ -59,13 +59,13 @@ internal sealed partial class Arena
         void Drain(float x, float z, float angle)
         {
             var dir = Vector2.FromAngle(angle);
-            m.Box(x,.012f,z,1.02f,.002f,.5f,0x273040,angle);
-            m.Box(x,.015f,z,.943f,.003f,.417f,0x9a703f,angle);
-            m.Box(x,.018f,z,.873f,.003f,.339f,0x1a2028,angle);
+            m.Box(x, .012f, z, 1.02f, .002f, .5f, 0x273040, angle);
+            m.Box(x, .015f, z, .943f, .003f, .417f, 0x9a703f, angle);
+            m.Box(x, .018f, z, .873f, .003f, .339f, 0x1a2028, angle);
             for (int i = -3; i <= 3; i++)
             {
                 var p = new Vector2(x, z) + dir * (i * .113f);
-                m.Box(p.X, .021f, p.Y, .052f,.003f,.345f,0xc19658,angle);
+                m.Box(p.X, .021f, p.Y, .052f, .003f, .345f, 0xc19658, angle);
             }
         }
         foreach (int sign in Sides)
@@ -76,7 +76,7 @@ internal sealed partial class Arena
         if (crossroads) Drain(-.88f, -field.Z + 1.68f, PI / 2);
     }
 
-    static readonly int[] Sides = [-1,1];
+    static readonly int[] Sides = [-1, 1];
 
     void RedMaple(Vector2 at, float angle, float size)
     {
@@ -86,12 +86,12 @@ internal sealed partial class Arena
         {
             float a = j * .986f + angle;
             var u = Vector2.FromAngle(a) * size * (1 - .14f * Abs(j));
-            var tip = W(at+u,.038f);
+            var tip = W(at + u, .038f);
             var fan = u.Orthogonal() * .23f;
-            m.Tri(mid,tip,W(at + u * .49f + fan,.034f),tint,1.16f);
-            m.Tri(mid,tip,W(at + u * .49f - fan,.034f),tint,.92f);
+            m.Tri(mid, tip, W(at + u * .49f + fan, .034f), tint, 1.16f);
+            m.Tri(mid, tip, W(at + u * .49f - fan, .034f), tint, .92f);
         }
         var tail = Vector2.FromAngle(angle) * size;
-        m.Tri(mid,W(at - tail * .79f,.027f),W(at + tail.Orthogonal() * .061f,.032f),0x692826);
+        m.Tri(mid, W(at - tail * .79f, .027f), W(at + tail.Orthogonal() * .061f, .032f), 0x692826);
     }
 }

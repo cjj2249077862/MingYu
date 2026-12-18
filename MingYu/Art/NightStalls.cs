@@ -17,23 +17,14 @@ internal sealed partial class Arena
             for (float x = -15; x <= 15; x += 3)
             {
                 float z = side * 5.83f;
-                m.Band(x, .009f, z, .6f, .076f, c.Line, 8);
-                m.Box(x, .011f, z, .53f, .002f, .53f, c.Accent, Pi4, .73f);
-                m.Box(x, .014f, z, .32f, .002f, .32f, c.Line, Pi4);
+                m.Medallion(new(x, .009f, z), .765f, false, 0x94d7c1);
             }
         }
 
         foreach (var p in LanternRite.Shrines)
         {
-            m.Tube(p.X, .007f, p.Y, 2.49f, 2.49f, .002f, c.Line, 12);
-            m.Band(p.X, .011f, p.Y, 2.29f, .091f, c.Accent, 12);
-            m.Band(p.X, .012f, p.Y, 1.56f, .047f, 0x368e82, 12);
-            for (int i = 0; i < 12; i++)
-            {
-                float yaw = Tau * i / 12;
-                var v = p + Vector2.FromAngle(yaw) * 1.94f;
-                m.Box(v.X, .012f, v.Y, .3f, .002f, .3f, 0x409c89, yaw + Pi4);
-            }
+            m.Medallion(W(p, .009f), 2.48f, false, 0x99ffda);
+            m.Band(p.X, .011f, p.Y, 2.37f, .06f, c.Accent, 48);
         }
     }
 
@@ -55,17 +46,20 @@ internal sealed partial class Arena
         for (int i = -3; i <= 3; i++)
         {
             float x = i * 5.91f;
-            m.Box(x, .88f, rear - 1.78f, 5.84f, 2.91f, 2.86f, post);
-            m.Box(x, 1.42f, rear - .28f, 4.82f, 1.6f, .22f, 0x348678);
-            for (int k = -5; k <= 5; k++) m.Box(x + k * .43f, 1.46f, rear - .09f, .099f, 2, .24f, Roof);
-            m.Box(x, .54f, rear, 5.75f, .23f, .67f, 0x685044);
-            RoofTop(x, rear - 1.6f, 2.43f, 6, 4.12f);
+            float w = 2.83f;
+            m.Box(x, 1.15f, rear - 1.78f, 5.84f, 3.81f, 2.86f, post);
+            m.Panel(new(x - w, 3.08f, rear - .278f), new(x + w, 3.08f, rear - .278f),
+                new(x + w, .24f, rear + .06f), new(x - w, .24f, rear + .06f),
+                i % 2 == 0 ? new(.506f, .008f, .485f, .482f) : new Rect2(.006f, .506f, .484f, .49f), .79f);
+            foreach (int s in Sides) LacquerPost(x + s * 2.81f, rear + .133f, 3.23f);
+            m.Box(x, .36f, rear + .238f, 5.75f, .156f, .67f, 0x685044);
+            StreetTileRoof(x, rear - 1.6f, 3.32f, 5.96f, 4.32f, false);
             for (int k = -1; k <= 1; k++)
             {
                 float u = x + k * 1.6f;
                 float y = 1.38f + .43f * Abs(k);
-                m.Rod(new(u, 2.68f, rear + .52f), new(u, y, rear + .52f), .026f, .026f, Gold);
-                GhostLight(new(u, y, rear + .52f), .37f);
+                m.Rod(new(u, 3.29f, rear + .52f), new(u, y, rear + .52f), .026f, .026f, Gold);
+                PaperLight(u, y, rear + .52f, 1.039f);
             }
         }
         Fence(new(-f.X, f.Z + 1.75f), new(f.X, f.Z + 1.75f), true, false);

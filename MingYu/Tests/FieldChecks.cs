@@ -110,6 +110,89 @@ static partial class FieldChecks
         expect(b.Camera.Center == Home && b.Field.Site == Site.SealedCourt, "changing floors drops previous pan");
     }
 
+    static void Framing(Action<bool,string> expect)
+    {
+        float scale = 1600 / FollowCamera.Width;
+        var b = Empty(1);
+        var f = b.Field;
+        var hero = new Vector2(0,1.1f);
+        var camera = b.Camera;
+        var entry = FollowCamera.Project(hero,0,camera.Shot,scale);
+        var sill = FollowCamera.Project(new(0,-f.Z),0,camera.Shot,scale);
+        expect(entry.Y is > 570 and < 702 && sill.Y is > 160 and < 306,
+            "opening shopfront and hero both fit in the combat view");
+        var guard = b.Foes[0];
+        bool smooth = true;
+        guard.Pos = new(15,8);
+        for (int j=0; j<108; j++)
+        {
+            var before = camera.Shot;
+            guard.Pos = new(15-j*.061f,8-j*.03f);
+            camera.Track(f,hero,Dt,b.Foes);
+            smooth &= Abs(camera.Shot.Y - before.Y) <= .22f;
+        }
+        var target = FollowCamera.Project(guard.Pos,0,camera.Shot,scale);
+        expect(smooth && target.Y < 824 && Close(camera.Center, Home),
+            "a side entrance eases into frame without shifting combat awareness");
+        var still = camera.Shot;
+        camera.Track(f,Vector2.Up*8,0,b.Foes);
+        expect(Close(still,camera.Shot), "frozen combat also freezes the visible shot");
+        bool safe = true;
+        foreach (var route in Routes)
+        {
+            var field = Battlefield.For(route.stage, route.hard);
+            camera.Reset(field);
+            float pitch = route.stage==Rooms.Finale ? FollowCamera.TemplePitch : FollowCamera.Pitch;
+            for (int i=0; i<650; i++)
+            {
+                var pos = field.Limit(new Vector2(3, Max(-175,Min(0,112-i))*.11f + Max(0,i-287)*.11f));
+                camera.Track(field,pos,Dt);
+                var pixel = FollowCamera.Project(pos,0,camera.Shot,scale,pitch);
+                safe &= pixel.Y is > 120 and < 711 &&
+                    Close(pos,FollowCamera.Ground(pixel,camera.Shot,scale,pitch));
+            }
+        }
+        expect(safe,"all routes keep the hero and cursor aligned when crossing the near rail");
+        camera.Reset(Battlefield.Dojo);
+        expect(Close(camera.Shot,Home),"training temple resets the north-facing shot");
+        bool compact = true;
+        foreach (var drill in new[] { CrowdDrill.Melee, CrowdDrill.Gather, CrowdDrill.Toll, CrowdDrill.Compact })
+        {
+            var practice = new Battle(33);
+            practice.Begin(Rooms.Siege,training:true);
+            practice.ArrangeCrowd(drill);
+            compact &= practice.Field.Fixed && Close(practice.Camera.Shot, Home);
+            foreach (var point in practice.Field.Outline())
+            {
+                var p = FollowCamera.Project(point,0,practice.Camera.Shot,scale);
+                compact &= p.X is > 120 and < 1480 && p.Y is > 137 and < 759;
+            }
+        }
+        expect(compact,"switching all four T drills restores the fixed arena framing");
+    }
+
+    static void SkillClearance(Action<bool, string> expect)
+    {
+        // Project the complete left rail through both HUD layouts, including
+        // the extra caption that appears when a counter becomes available.
+        bool clear = true, stable = true;
+        foreach (bool captions in new[] { false, true })
+        {
+            var previous = new Vector2(34, 119);
+            for (int y = 119; y <= 790; y++)
+            {
+                var tip = Hud.ClearSkillBar(new Vector2(34, y), captions);
+                if (y >= 518 && y <= 774) clear &= tip.X >= (captions ? 151 : 107);
+                if (y < 430) clear &= tip.X == 34;
+                stable &= tip.Y == y && Abs(tip.X - previous.X) < 4;
+                previous = tip;
+            }
+            var bottom = new Vector2(800, 790);
+            clear &= Hud.ClearSkillBar(bottom, captions) == bottom;
+        }
+        expect(clear && stable, "offscreen arrows clear compact skills and training or counter labels");
+    }
+
     public static void Run(Action<bool, string> expect)
     {
         var grounds = Routes.Select(p => Battlefield.For(p.stage, p.hard)).ToArray();
@@ -118,6 +201,8 @@ static partial class FieldChecks
             "seven stations and three forks have ten enlarged battlefields");
         Edges(expect);
         Follow(expect);
+        Framing(expect);
+        SkillClearance(expect);
         Formations(expect);
         Footwork(expect);
         EdgeCounter(expect);

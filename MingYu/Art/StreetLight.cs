@@ -28,15 +28,20 @@ static class StreetLight
         var paint = new ShaderMaterial { Shader = GD.Load<Shader>(Root + "LanternNight.gdshader") };
         paint.SetShaderParameter("slate", LoadMap("Slate"));
         paint.SetShaderParameter("shops", LoadMap("Shops"));
+        paint.SetShaderParameter("inlays", LoadMap("Inlays"));
         return paint;
     }
 
     public static void Install(Node3D root)
     {
-        var sun = new DirectionalLight3D {
+        var sun = new DirectionalLight3D
+        {
             Name = "Moonlight",
-            ShadowEnabled = true, ShadowBias = .112f, ShadowNormalBias = 1.1f,
-            ShadowBlur = 1.15f, DirectionalShadowMaxDistance = 48,
+            ShadowEnabled = true,
+            ShadowBias = .112f,
+            ShadowNormalBias = 1.1f,
+            ShadowBlur = 1.15f,
+            DirectionalShadowMaxDistance = 48,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal
         };
         root.AddChild(sun);
@@ -74,4 +79,6 @@ static class StreetLight
         Paint.SetShaderParameter("jade", site == Site.SpiritMarket);
     }
     public static void Tick(float clock) => Paint.SetShaderParameter("wind", clock);
+    public static void Ember(Vector3 at, float power) =>
+        Paint.SetShaderParameter("ember", new Vector4(at.X, at.Y, at.Z, power));
 }

@@ -1,19 +1,27 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled;
 
-// Positive U maps to painted shop panels. Flat-colour props use zero,
+// U from 0..1 maps shop panels, 2..3 maps floor inlays. Plain props use zero,
 // negative values select a finish in Shapes.Surface, one draw per batch.
 uniform sampler2D shops : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D inlays : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D slate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lamplight : filter_linear, repeat_disable;
 uniform bool jade;
 uniform float wind;
+uniform vec4 ember;
 varying vec3 world;
 varying float sheen;
 varying float key_weight;
 
 void vertex() {
     world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    if (UV.x <= 0.0 && UV.y > 0.5) {
+        float swing = sin(wind*2.2 + world.x*0.48 + world.z*0.51);
+        VERTEX.x += max(0.0, UV.y-world.y)*swing*0.068;
+    } else if (UV.x > 2.5 && UV.y > 0.5 && world.y > 0.09) {
+        VERTEX.z += sin(wind*2.33 + world.y*2.61 + world.x) * 0.092 * (UV.y - 0.49);
+    }
 }
 
 void fragment() {
@@ -31,8 +39,20 @@ void fragment() {
     sheen = 0.065;
     key_weight = 0.57;
     int finish = int(round(-UV.x));
-    if (UV.x > 0.0) {
+    if (UV.x > 1.0) {
+        vec2 p = UV - vec2(2.0,0.0);
+        vec3 paint = texture(inlays,p).rgb;
+        base *= paint * vec3(0.87,0.86,0.9) + vec3(0.035,0.038,0.056);
+        fill = vec3(0.54,0.59,0.73);
+        key_weight = 0.56;
+        glow = light_pool * lantern * (0.12 + paint.r * 0.69);
+        rim = 0.0;
+        sheen = 0.0;
+    } else if (UV.x > 0.0) {
         base *= texture(shops, UV).rgb;
+        if (jade) {
+            base = mix(base, dot(base,vec3(0.35,0.48,0.17)) * vec3(0.39,1.31,1.38), 0.88);
+        }
         fill = vec3(0.88, 0.84, 0.85);
         glow = base * base * vec3(0.22, 0.19, 0.1);
         key_weight = 0.13;
@@ -55,15 +75,21 @@ void fragment() {
         rim = 0.0;
     } else if (finish == 2) {
         vec2 q = world.xz;
-        float a = sin(12.0 * q.y + q.x + 0.8 * wind + sin(q.x * 1.9 + q.y * 3.4));
-        float b = sin(16.0 * q.y - 0.6 * q.x - wind + sin(q.x * 3.24));
-        float wave = smoothstep(1.2, 1.92, a + b);
-        glow = vec3(0.08, 0.17, 0.23) * wave + light_pool * lantern * (0.27 + wave);
-        base *= 0.87 + a * 0.074;
+        float eddy = texture(slate, q * vec2(0.043,0.137) + vec2(0.008,-0.013) * wind).g;
+        float a = sin(21.0 * q.y + q.x + 1.13 * wind + 5.4 * eddy + sin(q.x * 2.69 + q.y * 1.71));
+        float b = sin(14.0 * q.y - 0.57 * q.x - wind + sin(q.x * 3.24 - 2.6 * eddy));
+        float wave = smoothstep(1.36, 1.94, a + b);
+        float ref = texture(lamplight, (world.xz + vec2(0.52*a + 1.4*eddy, b*0.34)) / 64.0 + 0.5).r;
+        glow = vec3(0.057,0.098,0.112) * wave + ref * lantern * (0.24 + wave + 0.22*a);
+        base *= 0.58 + eddy * 0.82 + a * 0.043;
         sheen = 0.0;
+        rim = 0.0;
     } else if (finish == 3) {
-        float ripple = sin(world.x * 1.43) + 0.4 * sin(world.x * 2.52);
-        base *= 0.94 + 0.042 * sin(world.z * 49.0 + ripple) + 0.035 * sin(world.z * 31.4 + ripple);
+        vec2 st = world.xz / vec2(13.8,8.82) + vec2(0.16,0.5);
+        vec2 p = vec2(0.005,0.503) + fract(st) * vec2(0.488,0.493);
+        vec3 oak = textureGrad(inlays,p,dFdx(st)*0.49,dFdy(st)*0.49).rgb;
+        base *= 0.27 + oak * vec3(1.43,1.79,2.22);
+        sheen = 0.018;
         glow = light_pool * lantern * 0.58;
     } else if (finish == 4) {
         sheen = 0.81;
@@ -91,6 +117,16 @@ void fragment() {
         glow = light_pool * lantern * (0.21 + 1.14 * stone.g);
         sheen = 0.0;
         rim = 0.0;
+    } else if (finish == 9) {
+        vec3 stone = texture(slate, (world.xz + world.y * vec2(0.41, 0.89)) / vec2(13.0,9.0)).rgb;
+        base *= 0.63 + 1.08 * stone.g;
+        sheen = 0.01;
+        glow = light_pool * lantern * (0.25 + 0.18*base);
+    } else if (finish == 10) {
+        glow = base * (1.2 + 0.13*sin(11.8*wind + world.x*4.91 + world.y*4.4));
+        key_weight = 0.0;
+        fill = vec3(0.0);
+        sheen = 0.0;
     }
     if (UV.x <= 0.0 && (finish == 0 || finish == 4 || finish == 5 || finish == 7)) {
         glow += lantern * light_pool * (0.085 + 0.64 * base) * (0.69 + 0.31 * n.x);
@@ -98,6 +134,11 @@ void fragment() {
     // Cool upper contour against warm reflected light. The directional
     // term below stays separate so it can disappear in a moving shadow.
     glow += vec3(0.19, 0.235, 0.31) * rim * max(0.0, n.y + 0.15);
+    if (ember.w > 0.0) {
+        vec3 toward = ember.xyz - world;
+        float reflectance = max(0.0, 1.0-dot(toward,toward)*0.139);
+        glow += vec3(1.0,0.41,0.087)*reflectance*reflectance*ember.w;
+    }
     ALBEDO = base;
     EMISSION = base * fill + glow;
 }

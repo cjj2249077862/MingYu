@@ -7,6 +7,12 @@ public partial class Main
     string previewPath;
     void SetupPreview(string[] args)
     {
+        if (args.Contains("--qa-1080"))
+        {
+            // Avoid losing the title bar height to the Windows work area.
+            GetWindow().Borderless = true;
+            GetWindow().Size = new Vector2I(1920,1080);
+        }
         if (args.Contains("--qa-load"))
         {
             RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);

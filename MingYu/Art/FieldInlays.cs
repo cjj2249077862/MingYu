@@ -38,12 +38,8 @@ internal sealed partial class Arena
                 MarketPaving(f);
                 break;
             case Site.SealedCourt:
-                for (int j = 0; j < 4; j++)
-                {
-                    float r = 3.8f + j * .25f;
-                    m.Band(0, .007f, 0, r, j == 0 ? .19f : .069f, j == 2 ? c.Accent : c.Line, 8);
-                }
-                Lotus(Vector2.Zero, 2.76f, 4, c);
+                m.Medallion(new(0, .008f, 0), 4.43f, false, 0xf3c5cd);
+                m.Finish = Shapes.Surface.Carving;
                 for (int i = 0; i < 8; i++)
                 {
                     var u = Vector2.FromAngle(i * Pi4);
@@ -54,12 +50,13 @@ internal sealed partial class Arena
                         Beam(q - u * .86f, q - u * .25f, .01f, .13f, c.Accent);
                     }
                 }
+                m.Finish = Shapes.Surface.Solid;
                 break;
             case Site.Bridgehead:
+                m.Finish = Shapes.Surface.Carving;
                 Lanes(false, 4, 3.15f); Lanes(true, 4, 3.15f);
-                m.Band(0, .006f, 0, 5.05f, .21f, c.Line, 72);
-                m.Band(0, .009f, 0, 5.12f, .046f, c.Accent, 72);
-                Lotus(Vector2.Zero, 4.53f, 12, c);
+                m.Finish = Shapes.Surface.Solid;
+                m.Medallion(new(0, .014f, 0), 5.32f, false);
                 for (int i = 0; i < 4; i++)
                 {
                     var dir = Vector2.FromAngle((i * 2 + 1) * Pi4);
@@ -67,29 +64,41 @@ internal sealed partial class Arena
                 }
                 break;
             case Site.Causeway:
+                m.Finish = Shapes.Surface.Carving;
                 Lanes(false, 0, 4.18f); Lanes(false, 0, 8.93f);
                 for (int j = -1; j <= 1; j++)
                 {
-                    Beam(new(-11.5f, j * 9), new(11.5f, j * 9), .005f, .374f, c.Line);
+                    Beam(new(-11.5f, j * 9), new(11.5f, j * 9), .005f, .221f, 0x40252b);
+                    Beam(new(-11.5f, j * 9), new(11.5f, j * 9), .009f, .031f, 0x906544);
                     Mooring(new(0, j * 9), c);
                 }
+                m.Finish = Shapes.Surface.Solid;
                 break;
             case Site.AgainstFlow:
                 var dirFlow = new Vector2(1.28f, 1).Normalized();
+                m.Finish = Shapes.Surface.Carving;
                 for (int k = -5; k <= 5; k++)
                 {
                     Vector2 u = dirFlow * (k * 2.53f);
                     foreach (int sign in new[] { -1, 1 })
                     {
                         var t = dirFlow.Orthogonal() * sign;
-                        var start = u - dirFlow * .9f;
-                        var end = u + t * 2.77f + dirFlow * .89f;
-                        Beam(start, end, .006f, .29f, c.Line);
-                        Beam(start, end, .009f, .049f, c.Accent);
-                        var tip = u + t * 3.48f;
-                        m.Box(tip.X, .01f, tip.Y, .42f, .003f, .42f, c.Line, dirFlow.Angle());
+                        Vector2 Crest(float v) => u + t * (3.041f * v)
+                            + dirFlow * (-.92f + 2.339f * v + .34f * Sin(Tau * v));
+                        for (int i = 0; i < 14; i++)
+                        {
+                            float v = i / 14f;
+                            var a = Crest(v); var end = Crest((i + 1) / 14f);
+                            Beam(a, end, .006f, .227f, c.Line);
+                            Beam(a, end, .008f, .046f, 0x827059);
+                            Beam(a + dirFlow * .41f, end + dirFlow * .41f, .007f, .047f, 0x475269);
+                        }
+                        var tip = Crest(1);
+                        m.Band(tip.X, .011f, tip.Y, .278f, .057f, 0x876f51, 16);
+                        m.Box(tip.X, .014f, tip.Y, .218f, .003f, .218f, 0xb68c56, dirFlow.Angle());
                     }
                 }
+                m.Finish = Shapes.Surface.Solid;
                 Mooring(new(-8, 4), c); Mooring(new(8, -4), c);
                 break;
             case Site.Sanctuary:
@@ -110,14 +119,8 @@ internal sealed partial class Arena
 
     void Mooring(Vector2 p, Palette c)
     {
-        m.Tube(p.X, .006f, p.Y, 1.37f, 1.37f, .002f, c.Line, 12);
-        m.Band(p.X, .012f, p.Y, 1.04f, .066f, c.Accent, 12);
-        m.Band(p.X, .013f, p.Y, .31f, .15f, c.Accent, 8);
-        for (int i = 0; i < 8; i++)
-        {
-            var q = p + Vector2.FromAngle(i * Pi4) * .765f;
-            m.Box(q.X, .013f, q.Y, .184f, .002f, .184f, c.Accent, (i + 1) * Pi4);
-        }
+        m.Medallion(W(p, .012f), 1.27f, false, 0xc8c1b3);
+        m.Band(p.X, .013f, p.Y, 1.264f, .042f, c.Line, 36);
     }
 
     void Lotus(Vector2 p, float r, int petals, Palette c)

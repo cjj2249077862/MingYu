@@ -11,21 +11,14 @@ internal sealed partial class Arena
         if (f.Site == Site.Playhouse) { OperaHouse(f); return; }
         if (f.Site == Site.Stairway) { TempleFlight(f); return; }
         float x = f.X, z = f.Z;
-        bool market = f.Site is Site.Crossroads or Site.LanternRow;
         bool causeway = f.Site == Site.Causeway;
         bool river = f.Site is Site.Bridgehead or Site.Causeway or Site.AgainstFlow;
         bool temple = f.Site == Site.Sanctuary;
         bool seal = f.Site is Site.SealedCourt or Site.AgainstFlow;
         var signs = new[] { -1, 1 };
-        if (market)
-        {
-            int houses = 3;
-            float spacing = (x + 3.1f) / houses;
-            foreach (int side in signs)
-                for (int i = 0; i < houses; i++)
-                    House(side * (3.03f + spacing * (i + .5f)), -z - 3.25f, spacing - .12f);
-        }
-        if (market || seal || temple) Gate(0, -z - 1.67f);
+        if (f.Site == Site.SealedCourt) LockedGate(f);
+        else if (seal || temple) Gate(0, -z - 1.67f);
+        if (f.Site == Site.Bridgehead) LionBridge(f);
         if (temple)
         {
             for (int i = 0; i < 6; i++)
@@ -46,7 +39,7 @@ internal sealed partial class Arena
             var n = dir.Orthogonal();
             bool across = Abs(dir.X) > .99f;
             bool bevel = Abs(dir.X) > .1f && Abs(dir.Y) > .1f;
-            bool passage = !bevel && (across || f.Site == Site.Bridgehead || market || seal);
+            bool passage = !bevel && (across || f.Site == Site.Bridgehead || seal);
             float gap = causeway ? 4.3f : 3.05f;
             // Front rails sit beyond their projected height. Tall fixtures
             // are mounted at the sides or on the rear bank.
@@ -56,12 +49,12 @@ internal sealed partial class Arena
             {
                 foreach (int s in signs)
                     Fence(center + dir * (gap * s) + n * margin,
-                          (s < 0 ? a : b) + n * margin, !market && !causeway, seal);
+                          (s < 0 ? a : b) + n * margin, !causeway, seal);
                 if (river || n.Y > .5f || !across)
                     Deck(center, n, gap, river ? 0x725042 : 0x634036);
                 Seal(center + n * margin, dir, gap);
             }
-            else Fence(a + n * margin, b + n * margin, !market && !causeway, seal);
+            else Fence(a + n * margin, b + n * margin, !causeway, seal);
         }
 
         foreach (int side in signs)
@@ -72,18 +65,8 @@ internal sealed partial class Arena
                 float zz = end * (z - f.Cut - .96f);
                 if (seal || temple) Brazier(xx, zz);
                 else LampPost(xx, zz, 1.05f);
-                if (market || temple || f.Site == Site.SealedCourt)
+                if (temple || f.Site == Site.SealedCourt)
                     Tree(side * (x + 2.95f), end * (z + (end > 0 ? 1.85f : -.5f)));
-                if (market)
-                {
-                    for (int k = 0; k < 3; k++)
-                    {
-                        float blockX = xx + side * .3f, blockZ = zz - end * (1.34f + k * 1.12f);
-                        m.Box(blockX, .45f, blockZ, 1.1f, .88f, 1.05f, 0x8e5738);
-                        m.Box(blockX, .53f, blockZ, 1.17f, .13f, 1.09f, Wood);
-                        m.Box(blockX, .91f, blockZ, .76f, .09f, .75f, 0xc07d3b, .12f);
-                    }
-                }
             }
             if (seal) Banner(side * (x + 1.44f), 3.64f);
             if (river || temple || seal)
@@ -91,17 +74,6 @@ internal sealed partial class Arena
                 float px = side * (causeway ? 5.24f : 3.96f);
                 if (temple || seal) Brazier(px, -z - .84f);
                 else LampPost(px, -z - 1.2f, 1.19f);
-            }
-            if (f.Site == Site.LanternRow)
-            {
-                // Low canal lanterns directly in front of the street.
-                for (int i = -3; i <= 3; i++)
-                {
-                    float px = side * (4.29f + (i + 3) * 1.96f);
-                    Lamp(px, 1.43f, z + 2.6f, 1.24f);
-                    m.Tube(px, 0, z + 2.6f, .09f, .09f, 1.01f, Wood);
-                    Lamp(px, .89f + (i % 2) * .1f, -z - 1.14f, 1.14f);
-                }
             }
             if (causeway || f.Site == Site.Bridgehead)
             {
@@ -137,18 +109,8 @@ internal sealed partial class Arena
 
     void RiverLights(Battlefield f)
     {
-        // Pools of reflected lantern light stay in world space. Let the
-        // wooden approaches naturally cover reflections that fall below them.
-        foreach (var v in Lights)
-        {
-            for (int i = 0; i < 21; i++)
-            {
-                float x = v.X + F(-.49f, .49f), z = v.Z + F(-1.27f, 2.25f);
-                m.Box(x, -.55f, z, F(.12f, .76f), .008f, F(.018f, .06f),
-                    i % 4 == 0 ? 0xb37644 : 0x566363, 0, F(.8f, 1.11f));
-            }
-        }
-        foreach (int side in new[] { -1, 1 })
+        // Reflections now come from the same light map as the wet paving.
+        foreach (int side in Sides)
             foreach (int end in new[] { -1, 1 })
             {
                 var q = new Vector2(side * (f.X - f.Cut - 2.36f), end * (f.Z + 3.16f));
@@ -170,7 +132,9 @@ internal sealed partial class Arena
         for (int i = 0; i < 24; i++)
         {
             Vector2 p = from + axis * (.94f + i * .34f);
+            m.Finish = Shapes.Surface.Plank;
             m.Box(p.X, -.052f, p.Y, .332f, .12f, half * 2, color, axis.Angle(), F(.85f, 1.15f));
+            m.Finish = Shapes.Surface.Solid;
         }
         for (int s = -1; s <= 1; s += 2)
         {
@@ -182,13 +146,21 @@ internal sealed partial class Arena
     void Fence(Vector2 a, Vector2 b, bool stone, bool chain)
     {
         int count = (int)Ceiling(a.DistanceTo(b) / (chain ? 2.85f : 1.92f));
-        int color = stone ? 0x758395 : Red;
+        int color = stone ? 0x768291 : Red;
+        m.Finish = stone ? Shapes.Surface.Carving : Shapes.Surface.Plank;
         Vector2 prev = a;
         for (int j = 0; j <= count; j++)
         {
             Vector2 p = a.Lerp(b, j / (float)count);
             m.Box(p.X, .48f, p.Y, .31f, .96f, .31f, chain ? Wood : color);
             m.Box(p.X, .99f, p.Y, .365f, .13f, .365f, stone && !chain ? 0xaab6c9 : Gold);
+            m.Box(p.X, .158f, p.Y, .436f, .271f, .436f, chain ? Rim : color);
+            if (stone && !chain)
+            {
+                m.Tube(p.X, 1.047f, p.Y, .181f, .128f, .091f, 0xb4a8a2, 8);
+                m.Gem(p.X, 1.211f, p.Y, .159f, .14f, 1, 0x9da4a4, 9);
+                m.Box(p.X, .41f, p.Y, .334f, .068f, .334f, 0x514d66);
+            }
             if (j > 0)
             {
                 if (chain)
@@ -201,12 +173,23 @@ internal sealed partial class Arena
                 else
                 {
                     var mid = (p + prev) / 2;
+                    if (stone)
+                    {
+                        m.Box(mid.X, .49f, mid.Y, prev.DistanceTo(p) - .136f, .375f, .127f, 0x546174, (p - prev).Angle());
+                        var axis = (p - prev).Normalized();
+                        for (int j2 = -1; j2 <= 1; j2++)
+                        {
+                            var at = mid + axis * j2 * .28f;
+                            m.Box(at.X, .5f, at.Y, .076f, .311f, .17f, 0x827886, (p - prev).Angle());
+                        }
+                    }
                     for (int k = 0; k < 2; k++)
                         m.Box(mid.X, .31f + k * .41f, mid.Y, prev.DistanceTo(p), .145f, .121f, color, (p - prev).Angle());
                 }
             }
             prev = p;
         }
+        m.Finish = Shapes.Surface.Solid;
     }
 
     void LampPost(float x, float z, float s)
@@ -224,21 +207,40 @@ internal sealed partial class Arena
         m.Tube(x, 0, z, .089f, .06f, 3.42f, 0x542f29);
         m.Tube(x, 3.31f, z, .142f, .01f, .43f, Gold, 6);
         m.Box(x, 3.12f, z, 1.44f, .106f, .117f, Gold);
-        for (int i = -2; i <= 2; i++)
+        // A woven jacquard band lifted off the mast by the crossbar.
+        for (int k = 0; k < 8; k++)
         {
-            float shift = .15f * Sin(i * 1.34f);
-            m.Box(x + i * .193f, 2.13f + .033f * Abs(i), z + .035f + shift, .214f, 1.8f, .06f, i == 0 ? 0xe44822 : 0x98251d);
+            float a = k / 8f, b = (k + 1) / 8f;
+            Vector3 Edge(float t, float v) => new(x + (t - .5f) * 1.19f, 3.086f - v * (2.29f + .072f * Cos(t * 9)),
+                z + .12f + .11f * Sin(t * 11) + v * .26f);
+            m.Panel(Edge(a, 0), Edge(b, 0), Edge(b, 1), Edge(a, 1),
+                new(2.506f + .484f * a, .511f, .484f / 8, .475f));
+            if (k % 2 == 0) m.Rod(Edge(a, 1), Edge(a, 1.097f), .026f, .043f, Gold, 6);
         }
-        m.Box(x, 2.37f, z + .26f, .39f, .39f, .069f, Gold);
+        m.Gem(x, 2.082f, z + .323f, .126f, .206f, .41f, Gold, 6);
     }
 
     void Brazier(float x, float z)
     {
-        m.Tube(x, 0, z, .65f, .29f, .91f, 0x32293b, 8);
-        m.Tube(x, .76f, z, .29f, .74f, .39f, 0x9d673a, 8);
-        for (int k = 0; k < 8; k++)
-            m.Rod(new(x, 1.1f, z), new(x + F(-.36f, .36f), F(1.53f, 2.28f), z + F(-.36f, .36f)), .27f, .003f,
-                k % 2 == 0 ? 0xff7a1b : 0xffd45b, 6, 1, 1.4f);
+        m.Finish = Shapes.Surface.Carving;
+        m.Loft(0x47394a, 10, new(.014f, .592f, .592f, x, z), new(.178f, .611f, .611f, x, z),
+            new(.29f, .458f, .458f, x, z), new(.784f, .305f, .305f, x, z));
+        m.Finish = Shapes.Surface.Brass;
+        m.Tube(x, .764f, z, .372f, .696f, .394f, 0x93532a, 14);
+        m.Tube(x, 1.119f, z, .749f, .749f, .115f, 0x653729, 14);
+        m.Tube(x, 1.206f, z, .763f, .718f, .071f, Gold, 14);
+        m.Tube(x, 1.281f, z, .644f, .644f, .026f, 0x2d1621, 14);
+        m.Finish = Shapes.Surface.Embers;
+        for (int k = 0; k < 10; k++)
+        {
+            var p = new Vector3(x + .33f * Cos(k * 2.4f), 1.316f, z + .33f * Sin(k * 2.4f));
+            var mid = p + new Vector3(.117f, .39f, .052f);
+            var tip = mid + new Vector3(F(-.21f, .06f), F(.09f, .79f), -.087f);
+            m.Rod(p, mid, .22f, .121f, k % 2 == 0 ? 0xef3511 : 0xff8e17, 6);
+            m.Rod(mid, tip, .122f, .001f, k % 2 == 0 ? 0xe84b0b : 0xff961e, 6);
+        }
+        m.Gem(x, 1.502f, z + .234f, .306f, .34f, 1, 0xffc239);
+        m.Finish = Shapes.Surface.Solid;
         Lights.Add(new(x, 1.64f, z));
     }
 }

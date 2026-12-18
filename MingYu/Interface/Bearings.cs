@@ -57,9 +57,13 @@ partial class Hud
         if (count >= placed.Length || target.X is >= 24 and <= 1576 && target.Y is >= 54 and <= 852) return;
         Vector2 u = (target - hero).Normalized();
         float x = Abs(u.X) < .0001f ? float.PositiveInfinity : ((u.X > 0 ? 1566 : 34) - hero.X) / u.X;
-        float y = Abs(u.Y) < .0001f ? float.PositiveInfinity : ((u.Y > 0 ? 702 : 119) - hero.Y) / u.Y;
+        float y = Abs(u.Y) < .0001f ? float.PositiveInfinity : ((u.Y > 0 ? 790 : 119) - hero.Y) / u.Y;
         var tip = hero + u * Min(x, y);
         if (tip.X < 266 && tip.Y < 275) tip.X = 266;
+        // Reserve the drum corner for the entire encounter so arrows don't
+        // jump each time a new wave is ready to be called.
+        if (B.Assault != null && tip.X > 1290) tip.Y = Min(tip.Y, 702);
+        tip = ClearSkillBar(tip, ShowSkillNames || H.Counter > 0);
         for (int i = 0; i < count; i++)
             if (placed[i].DistanceSquaredTo(tip) < 95 * 95 || u.Dot((placed[i] - hero).Normalized()) > .963f) return;
         placed[count++] = tip;

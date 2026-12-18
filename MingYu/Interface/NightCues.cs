@@ -8,11 +8,10 @@ partial class Hud
     void LampSign(Mob lamp)
     {
         float height = SpiritTowers.HeightScale(lamp, H.Pos);
-        var top = P(lamp.Pos, 3.97f * height);
+        var top = markers[lamp];
         var fire = P(lamp.Pos, 2.03f * height);
         float pulse = .5f + .5f * Sin(T * 5 + lamp.Id);
         for (int i = 0; i < 5; i++) Dot(fire.X, fire.Y, 17 + 11 * i + 7 * pulse, Jade, .051f);
-        if (height < .62f) top = P(lamp.Pos) + new Vector2(0, 25);
         Bar(top.X - 39, top.Y, 78, 5, lamp.Life / lamp.Health, 0x46e8ba);
         if (lamp.Mark > 0) Diamond(top.X, top.Y - 15, 7, Gold);
         Ellipse(lamp.Pos, 1.06f, Jade, .47f + .3f * pulse, 2);

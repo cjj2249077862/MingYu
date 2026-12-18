@@ -25,7 +25,7 @@ public partial class Main
         {
             if (t < 44) return new(new(-1, -.58f), new(1, -2.5f));
             if (t < 119) return new(Vector2.Zero, h.Pos + new Vector2(4, -.62f), Swing: true);
-            if (t < 167) return new(new(.76f,-.52f), aim, E: t == 124, Dodge: t == 154);
+            if (t < 167) return new(new(.76f, -.52f), aim, E: t == 124, Dodge: t == 154);
             return Autoplay.Decide(Fight);
         }
         if (site == Site.LanternRow && t < 108)
@@ -37,9 +37,9 @@ public partial class Main
         if (site == Site.SpiritMarket && t < 78)
             return new(new(1, -.88f), aim, Dodge: t == 29, Swing: t > 58);
         if (site == Site.Stairway && t < 110)
-            return new(Vector2.Up, new(0,-15), Dodge: t == 35, Q: t == 92);
+            return new(Vector2.Up, new(0, -15), Dodge: t == 35, Q: t == 92);
         if (site is Site.SealedCourt or Site.Bridgehead or Site.Causeway && t < 101)
-            return new(Vector2.Up, new(0,-15), Dodge: t == 32, Held: t is >= 49 and < 99, Release: t == 99);
+            return new(Vector2.Up, new(0, -15), Dodge: t == 32, Held: t is >= 49 and < 99, Release: t == 99);
         return Autoplay.Decide(Fight);
     }
 
@@ -57,9 +57,9 @@ public partial class Main
                 var hero = Fight.Player.Pos;
                 var camera = GetViewport().GetCamera3D();
                 var foot = camera.UnprojectPosition(Figure.W(hero));
-                var hook = camera.UnprojectPosition(Figure.W(View.BellAt, 1.37f));
+                var bell = camera.UnprojectPosition(View.BellCenter);
                 if (foot.DistanceTo(View.Project(hero)) > .25f ||
-                    hook.DistanceTo(View.Project(View.BellAt, 1.37f)) > .25f ||
+                    bell.DistanceTo(View.BellPixel) > .25f ||
                     View.Ground(foot).DistanceTo(hero) > .01f)
                     throw new Exception($"Camera drift in {site} at {t}");
             }
@@ -71,7 +71,7 @@ public partial class Main
                 GD.Print($"MARKET {site} {t} {Fight.Player.Action} {Fight.Player.Age:F3} " +
                     $"at={Fight.Player.Pos} kills={Fight.Kills} combo={Fight.Player.Combo}");
             }
-            StepGame(1/60f, MarketInput(site,t));
+            StepGame(1 / 60f, MarketInput(site, t));
             if (++marketTick < duration) return;
             if (marketRoom == 0 && Fight.Kills == 0) throw new Exception("No street contact");
             marketTick = 0;

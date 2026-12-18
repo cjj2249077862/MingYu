@@ -6,10 +6,8 @@ internal sealed partial class Arena
 {
     void PaintedStage(Battlefield f, Palette c)
     {
-        m.Tube(0, .004f, 0, 6.84f, 6.84f, .001f, 0x5c2d40, 48);
-        Lotus(Vector2.Zero, 6.46f, 14, c);
-        m.Band(0, .013f, 0, 6.54f, .085f, c.Accent, 48);
-        m.Band(0, .015f, 0, 6.78f, .081f, c.Line, 48);
+        m.Medallion(new(0, .008f, 0), 6.68f, true, 0xfad8de);
+        m.Band(0, .011f, 0, 6.61f, .074f, 0x96532b, 72);
         foreach (int sign in new[] { -1, 1 })
         {
             float z = sign * 7.15f, x = sign * 10.56f;
@@ -19,13 +17,13 @@ internal sealed partial class Arena
             m.Box(0, .011f, z, 21.12f, .002f, .065f, c.Accent);
             for (int i = -1; i <= 1; i += 2)
             {
-                Lotus(new Vector2(x * .81f, 5.46f * i), 1.91f, 8, c);
+                m.Medallion(new(x * .81f, .009f, 5.46f * i), 1.92f, true, 0xfde2c6);
                 m.Box(x, .013f, z * i, .68f, .003f, .68f, c.Accent, Pi4);
                 m.Box(x, .016f, z * i, .35f, .003f, .35f, c.Line, Pi4);
             }
         }
         // Offerings scattered along both wings, clear of the central emblem.
-        for (int i = 0; i < 145; i++)
+        for (int i = 0; i < 76; i++)
         {
             var p = f.Limit(new Vector2(F(-13.33f, 13.33f), F(-9.49f, 9.49f)));
             if (p.LengthSquared() < 49) continue;
@@ -38,19 +36,22 @@ internal sealed partial class Arena
 
     void Spectator(Vector2 pos, float height, Vector2 facing, int seat)
     {
-        const int mask = 0xcbad96;
         Vector2 u = facing.Orthogonal();
         int cloth = seat % 3 == 0 ? 0x64304b : 0x36263f;
-        m.Tube(pos.X, height, pos.Y, .51f, .32f, .96f, cloth, 7);
-        m.Gem(pos.X, height + 1.09f, pos.Y, .33f, .42f, 1, 0x241b32);
-        Vector2 face = pos + facing * .21f;
-        m.Gem(face.X, height + 1.13f, face.Y, .285f, .352f, 1, mask);
-        foreach (int sign in new[] { -1, 1 })
+        float shoulder = height + .824f + .09f * Cos(seat * 7.32f);
+        m.Loft(cloth, 10, new(height, .51f, .45f, pos.X, pos.Y), new(shoulder - .33f, .352f, .346f, pos.X, pos.Y),
+            new(shoulder, .42f, .39f, pos.X, pos.Y), new(shoulder + .15f, .214f, .211f, pos.X, pos.Y));
+        m.Oval(W(pos, shoulder + .342f), .31f, .385f, .321f, 0x241b32);
+        m.Tube(pos.X, shoulder + .538f, pos.Y, .334f, .271f, .164f, 0x48263b, 9);
+        m.Tube(pos.X, shoulder + .593f, pos.Y, .328f, .322f, .032f, 0x976830, 9);
+        Vector2 face = pos + facing * .28f;
+        FaceCurve(face.X, shoulder + .374f, face.Y, .242f, .312f, (seat + 8) % 6, facing, .72f);
+        foreach (int sign in Sides)
         {
-            Vector2 eye = face + facing * .242f + u * (.109f * sign);
-            m.Gem(eye.X, height + 1.18f, eye.Y, .056f, .063f, 1, 0x4b2332);
-            var horn = pos + u * (.24f * sign);
-            m.Rod(W(horn, height + 1.31f), W(horn + u * (.15f * sign), height + 1.65f), .084f, .002f, mask, 5);
+            var sleeve = pos + u * .338f * sign;
+            m.Rod(W(sleeve, shoulder), W(sleeve + facing * .318f, shoulder - .368f), .152f, .207f, cloth, 8);
+            m.Trim(W(sleeve + facing * .162f, shoulder + .092f), W(pos + facing * .391f, shoulder - .147f),
+                W(pos - u * sign * .279f + facing * .276f, shoulder - .295f), .032f, 0x935031);
         }
     }
 
@@ -70,19 +71,7 @@ internal sealed partial class Arena
                     if (row == 1) m.Box(p.X, .65f, p.Y, 1.44f, .51f, 1.5f, 0x4b2534);
                     Spectator(p, .38f + row * .52f, Vector2.Left * s, j + row);
                 }
-            // Drop the curtain in folds and tie it back in gold.
-            for (int j = 0; j < 27; j++)
-            {
-                float x = s * (4.65f + j * .34f);
-                var a = new Vector3(x - 2.3f * s, 4.6f, back);
-                var knot = new Vector3(x + 1.1f * s, 1.65f, back + .15f * Cos(j));
-                var b = new Vector3(x, .035f, back + .2f * Sin(j * 1.6f));
-                int fabric = j % 3 == 0 ? 0xc92d3b : 0x941731;
-                m.Rod(a, knot, .39f, .27f, fabric, 6);
-                m.Rod(knot, b, .27f, .45f, fabric, 6);
-                m.Rod(knot, knot + Vector3.Up * .13f, .32f, .32f, Gold, 6);
-                m.Rod(b, b + Vector3.Up * .086f, .45f, .45f, Gold, 6);
-            }
+            StageCurtain(back, s);
             float edge = s * (f.X + .81f);
             Fence(new(edge, -7.7f), new(edge, 7.7f), false, false);
             for (int i = -1; i <= 1; i++)
@@ -94,5 +83,38 @@ internal sealed partial class Arena
         }
         Deck(new(0, f.Z), Vector2.Down, 2.33f, 0x763f3a);
         Seal(new(0, f.Z + 1.25f), Vector2.Right, 2.33f);
+    }
+
+    void StageCurtain(float back, int s)
+    {
+        // The folds gather into a gold tie at two thirds of the drop.
+        Vector3 Fold(float t, float v)
+        {
+            float gather = 1 - Mathf.SmoothStep(.013f, .39f, Abs(v - .643f));
+            float wave = Sin(18 * PI * t + .57f * v);
+            return new(s * (Mathf.Lerp(2.06f, 4.33f, v) + t * (12.03f - v * 2.31f) + gather * (1.92f - 2.77f * t)),
+                4.93f - v * (4.91f - .121f * wave), back + .28f + (.28f - .119f * gather) * wave + .221f * v);
+        }
+        for (int j = 0; j < 54; j++)
+        {
+            float a = j / 54f, b = (j + 1) / 54f;
+            for (int i = 0; i < 9; i++)
+            {
+                float v = i / 9f, w = (i + 1) / 9f;
+                m.Panel(Fold(a, v), Fold(b, v), Fold(b, w), Fold(a, w),
+                    new(2.507f + a * .482f, .506f + v * .481f, .482f / 54, .481f / 9),
+                    .923f + .24f * Sin(18 * PI * a));
+            }
+            m.Rod(Fold(a, .644f), Fold(b, .644f), .068f, .074f, Gold, 6);
+            m.Rod(Fold(a, 1), Fold(b, 1), .042f, .042f, Gold, 6);
+        }
+        var knot = Fold(.024f, .645f) + new Vector3(0, 0, .36f);
+        m.Gem(knot.X, knot.Y, knot.Z, .157f, .287f, 1, 0xffda61);
+        m.Rod(knot, knot - Vector3.Up * .921f, .032f, .119f, Gold, 8);
+        foreach (float x in new[] { 4.85f, 10.85f })
+        {
+            m.Rod(new(s * x, 4.621f, back + .867f), new(s * x, 2.963f, back + .867f), .035f, .028f, Gold);
+            PaperLight(s * x, 2.41f, back + .867f, 1.134f);
+        }
     }
 }

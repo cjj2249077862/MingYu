@@ -62,7 +62,7 @@ sealed partial class Battle
         bool counterCancel = h.Counter > 0 && h.Action == Move.Swing;
         if ((interrupt || counterCancel) && buffer == Move.Punch && (h.CoolE <= 0 || h.Counter > 0))
         {
-            Enter(Move.Punch, .42f); h.CoolE = 5; h.ReturnHit = h.Counter > 0; h.Counter = 0;
+            Enter(Move.Punch, .42f); h.CoolE = Fighter.PunchCooldown; h.ReturnHit = h.Counter > 0; h.Counter = 0;
             if (h.ReturnHit) SoundAt(Sound.ChainPull);
         }
         else if (interrupt && buffer == Move.Ultimate && h.Energy == 4)
@@ -72,7 +72,7 @@ sealed partial class Battle
         }
         else if (interrupt && buffer == Move.Pull && h.CoolQ <= 0)
         {
-            Enter(Move.Pull, .31f); h.CoolQ = 6; h.Target = Bounds(h.Pos + (c.Cursor - h.Pos).LimitLength(7));
+            Enter(Move.Pull, .31f); h.CoolQ = Fighter.PullCooldown; h.Target = Bounds(h.Pos + (c.Cursor - h.Pos).LimitLength(7));
             SoundAt(Sound.Snare);
         }
         else if (c.Guard && GuardState.CanRaise(h)) Enter(Move.Guard, 0);

@@ -8,37 +8,32 @@ internal sealed partial class Arena
     {
         // The fight plays on one horizontal landing. Recessed joints and
         // stone lips align with the real flights beyond the end rails.
+        const float tread = 1.12f;
+        m.Finish = Shapes.Surface.Carving;
         for (int i = -14; i <= 14; i++)
         {
-            float z = i * f.Depth / 30;
-            foreach (int side in new[] { -1, 1 })
+            float z = i * tread;
+            foreach (int side in Sides)
             {
                 float len = Min(14.45f, f.X + f.Z - f.Cut - Abs(z) - .6f) - 3;
-                m.Box(side * (3 + .5f * len), .006f, z, len, .004f, .126f, 0x282c40);
-                m.Box(side * (3 + .5f * len), .009f, z - .084f, len, .003f, .061f, 0x6c7082);
+                m.Box(side * (3 + .5f * len), .006f, z, len, .004f, .111f, 0x1f2939);
+                m.Box(side * (3 + .5f * len), .009f, z - .092f, len, .003f, .066f, 0x687187);
             }
         }
-        m.Box(0, .006f, 0, 6.01f, .007f, 31.68f, 0x582a3b);
-        for (int j = -7; j <= 7; j++)
+        m.Finish = Shapes.Surface.Solid;
+        m.Box(0, .006f, 0, 6.03f, .007f, 31.68f, 0x381c28);
+        for (int j = 0; j < 6; j++)
         {
-            float z = j * 2.08f;
-            m.Box(0, .011f, z, 5.4f, .001f, 2.05f, j % 2 == 0 ? 0x712f39 : 0x68313b);
-            foreach (int side in new[] { -1, 1 })
+            float z = -15.84f + j * 5.28f;
+            m.Panel(new(-2.96f, .013f, z), new(2.96f, .013f, z),
+                new(2.96f, .013f, z + 5.28f), new(-2.96f, .013f, z + 5.28f),
+                new(2.504f, j % 2 == 0 ? .506f : .995f, .489f, (j % 2 == 0 ? 1 : -1) * .489f), .87f);
+            if (j == 0) continue;
+            m.Medallion(new(0, .016f, z), 1.27f, true, 0xf8cda4);
+            foreach (int side in Sides)
             {
-                float x = 2.71f * side;
-                m.Box(x, .014f, z, .086f, .002f, 2.12f, c.Accent);
-                m.Box(x * .925f, .014f, z, .04f, .002f, 2.12f, c.Accent);
-                m.Box(x, .017f, z, .35f, .002f, .35f, 0xc59459, Pi4);
-                m.Box(x, .019f, z, .187f, .001f, .187f, 0x7e3737, Pi4);
-                if (j % 3 != 0)
-                    Beam(new(0, z - .42f), new(side * 1.21f, z + .25f), .017f, .063f, 0x965443);
-            }
-            if (j % 3 == 0)
-            {
-                m.Band(0, .018f, z, 1.32f, .081f, c.Accent, 12);
-                m.Band(0, .018f, z, 1.12f, .04f, c.Accent, 12);
-                m.Box(0, .019f, z, 1.12f, .002f, 1.12f, c.Accent, Pi4);
-                m.Box(0, .021f, z, .64f, .002f, .64f, 0x812d36, Pi4);
+                m.Box(side * 2.44f, .016f, z, .345f, .004f, .345f, c.Accent, Pi4);
+                m.Box(side * 2.44f, .019f, z, .194f, .002f, .194f, 0x7a2826, Pi4);
             }
         }
     }
