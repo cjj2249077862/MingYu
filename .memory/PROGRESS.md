@@ -92,3 +92,9 @@
 ### 2026-12-18　四章场景效果图
 
 - 沿用高机位和同一记链钟横扫，生成鬼市（B 重彩）、幽冥渡（A 暗黑）、寂照寺（C 水墨，无面天王单挑）、酆都城（D 民俗）各一张。原图、对照页和生成提示词见 `output/imagegen/mingyu-chapters/`。仅为完整版候选美术方向，未定案，未改动游戏或接入资源。
+
+### GitHub 同步 · 0.1.7 与美术资料
+
+- `7286e4a` 已推送至 `origin/main`，包含 0.1.3–0.1.7 的本机版实现、0.1.7 七站夜行与三种钟法、回归测试、Windows 试玩打包工具、文档、实机截图、美术方向对照图和项目记忆。
+- 推送前重新运行 `tools/Build.ps1` 与 `鸣狱.exe --verify`：编译零错误、零警告，全部逻辑检查通过，三种钟法各八条路线及原式八条路线共 32 条全部通关，`MINGYU checks failed: 0`。自动实机退出码 0，`PRACTICE`、`CROWD`、`GUARD`、`ARTS`、`SCHOOLS`、`FIELD`、`NIGHT`、`NIGHT CAMPAIGN`、三档 `COUNTER` 与 `TOUR` 检查通过。
+- 本次通过 Git LFS 上传 44 个新对象（约 50 MB），当前 HEAD 的 60 个 PNG 均为 LFS 指针，`git lfs fsck` 通过。`output/playtest/`、`output/runtime-check/`、游戏缓存和本机启动器仍由忽略规则排除。
