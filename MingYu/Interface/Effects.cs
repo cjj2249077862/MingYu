@@ -6,17 +6,46 @@ using static System.MathF;
 partial class Hud
 {
     readonly List<(Notice n, float age)> fx = new();
-    public void Reset() => fx.Clear();
-    public void Spawn(Notice n) => fx.Add((n, 0));
+    public void Reset() { fx.Clear(); strikes.Clear(); numbers.Clear(); }
+    public void Spawn(Notice n)
+    {
+        if (n.Kind == Effect.Damage && n.StrikeId != 0) CountHit(n);
+        else if (n.Kind is Effect.SweepHit or Effect.Fracture or Effect.Tether or Effect.Gather
+            or Effect.Resonance or Effect.Toll or Effect.Detonate or Effect.Burst or Effect.Embers
+            or Effect.SoulPath or Effect.SoulRing or Effect.SoulFall or Effect.Choir or Effect.OrbitCut
+            or Effect.Tide or Effect.Quake or Effect.Vortex or Effect.Descent)
+            strikes.Add((n, B.WorldClock));
+        else fx.Add((n, 0));
+    }
     public void UpdateFx(float dt, float worldRate)
     {
+        TickNumbers(dt);
+        for (int i = strikes.Count - 1; i >= 0; i--)
+            if (B.WorldClock - strikes[i].start >= strikes[i].notice.Duration) strikes.RemoveAt(i);
         for (int i = fx.Count - 1; i >= 0; i--)
         {
             var (n, age) = fx[i];
             float step = n.Kind is Effect.Sparks or Effect.Slash or Effect.Smash or Effect.Ring or Effect.Hit
+                or Effect.LampBreak or Effect.ThreadStep or Effect.CutStrings or Effect.DrumBeat
                 ? dt * worldRate : dt;
+            if (n.Kind == Effect.CounterHit && B.Stop > 0) step *= .32f;
             if (age + step >= n.Duration) fx.RemoveAt(i); else fx[i] = (n, age + step);
         }
+    }
+    // A single feathered stamp per light, shared with impact sparks and tea steam.
+    static readonly GradientTexture2D halo = new()
+    {
+        Width = 128, Height = 128, Fill = GradientTexture2D.FillEnum.Radial,
+        FillFrom = new(.5f,.5f), FillTo = new(1,.5f),
+        Gradient = new Gradient {
+            Offsets = [0, .14f, .42f, .77f, 1],
+            Colors = [new(1,1,1,1), new(1,1,1,.79f), new(1,1,1,.39f), new(1,1,1,.066f), new(1,1,1,0)]
+        }
+    };
+    void Halo(Vector2 center, float r, int tint, float alpha)
+    {
+        var half = Vector2.One * r;
+        DrawTextureRect(halo, new(center-half, half*2), false, C(tint, alpha));
     }
     void Ambience()
     {
@@ -29,13 +58,29 @@ partial class Hud
         foreach (var v in View.Lamps)
         {
             var p = P(new(v.X, v.Z), v.Y);
-            if (p.X < 0 || p.X > 1600) continue;
-            for (int i = 0; i < 10; i++) Dot(p.X, p.Y, (11 + i * 7) * (1 + .08f * Sin(T * 3 + v.X)), 0xff9c32, .023f);
+            if (p.X < 0 || p.X > 1600 || p.Y < -88 || p.Y > 988) continue;
+            float size = v.Y < 0 ? .46f : 1;
+            int light = B.Lamps != null ? 0x60ffca : 0xff9c32;
+            Halo(p, 83 * (1 + .069f * Sin(T * 3 + v.X)) * size, light, .31f);
+            Halo(p, 32 * size, B.Lamps == null ? 0xffdc69 : 0xaeffcd, .34f);
+        }
+        foreach (var v in View.Steam)
+        {
+            var spout = P(new(v.X, v.Z), v.Y);
+            if (spout.X < -40 || spout.X > 1640 || spout.Y < 0 || spout.Y > 990) continue;
+            for (int j = 0; j < 11; j++)
+            {
+                float t = (T * .69f + j / 11f) % 1;
+                var curl = new Vector2(17 * t + 8 * t * Cos(t * 10 - T * 3 + v.X), -51 * t);
+                Halo(spout + curl, 6 + 23*t, 0xffe7c3, .196f * Sin(PI * t));
+            }
         }
         for (int i = 0; i < 56; i++)
         {
             float x = (i * 467 + T * 24 + 17 * Cos(i + T)) % 1600, y = (i * 179 + T * (12 + i % 18)) % 900;
-            float u = 3 * Sin(T * 2 + i); Line(x, y, x + u, y + 4, 0xffac49, 2.6f, .27f + .24f * Sin(T * 3 + i));
+            float u = 3 * Sin(T * 2 + i);
+            if (B.Play != null && i % 4 == 0) Line(x, y, x + u * 2, y + 8, 0xffdb95, 5, .45f);
+            else Line(x, y, x + u, y + 4, B.Lamps != null ? Jade : 0xffac49, 2.6f, .27f + .24f * Sin(T * 3 + i));
         }
     }
     void Ellipse(Vector2 p, float r, int color, float a, float thick = 2, float from = 0, float to = Tau, float height = 0)
@@ -47,6 +92,9 @@ partial class Hud
     }
     void Telegraphs()
     {
+        int warnings = 0;
+        foreach (var e in B.Foes) if (e.Intent is Intent.Wind or Intent.Strike) warnings++;
+        float fill = warnings >= 3 ? .56f : warnings == 2 ? .74f : 1;
         foreach (var spawn in B.Doors)
         {
             Ellipse(spawn.point, .55f, 0xffb642, .9f, 3);
@@ -54,8 +102,11 @@ partial class Hud
         }
         foreach (var e in B.Foes)
         {
-            Vector2 q = P(e.Pos, e.Boss ? 4.7f : e.Tough ? 3.33f : 2.4f);
-            if (!e.Boss && (e.Life < e.Health || e.Tough || e.Intent == Intent.Wind)) Bar(q.X - 24, q.Y, 48, 4, e.Life / e.Health, 0xf75139);
+            if (e.Lamp) { LampSign(e); continue; }
+            Vector2 q = P(e.Pos, e.Boss ? 5.3f : e.Tough ? 3.95f : e.Kind == Role.Pike ? 3.59f : 3.13f);
+            if (e.Kind == Role.Weaver) q = P(e.Pos, 4.2f);
+            else if (!e.Boss && (e.Life < e.Health || e.Tough || e.Intent == Intent.Wind))
+                Bar(q.X - 24, q.Y, 48, 4, e.Life / e.Health, e.Bound ? 0xff68b1 : 0xf75139);
             if (e.Mark > 0) { Diamond(q.X, q.Y - 12, 7, Gold); Diamond(q.X, q.Y - 12, 3, Black); }
             if (e.Intent is not (Intent.Wind or Intent.Strike)) continue;
             bool falling = e.Intent == Intent.Strike;
@@ -66,12 +117,16 @@ partial class Hud
             float width = canParry ? 4 : 2;
             bool floor = !e.Guardable;
             Vector2 origin = e.Place;
+            if (B.Tactics && e.Attack is Strike.Thrust or Strike.Hex)
+                StaffCue(e, progress, canParry);
             if (e.Attack == Strike.Thrust)
             {
                 Vector2 n = e.Aim.Orthogonal() * .58f, v = e.Aim * r;
                 var quad = new Vector2[] { P(origin + n), P(origin + n + v), P(origin - n + v), P(origin - n) };
-                DrawColoredPolygon(quad, falling ? C(Gold, .17f) : C(0xff3223, .26f));
-                DrawPolyline([quad[0], quad[1], quad[2], quad[3], quad[0]], C(col), width, true);
+                DrawColoredPolygon(quad, falling ? C(Gold, .17f * fill) : C(0xff3223, .26f * fill));
+                var outline = new Vector2[] { quad[0], quad[1], quad[2], quad[3], quad[0] };
+                if (strikes.Count > 0) DrawPolyline(outline, C(Black, .83f), width + 3, true);
+                DrawPolyline(outline, C(col), width, true);
                 DrawLine(P(origin), P(origin + v * progress), C(col, .65f), 4, true); continue;
             }
             // A disk has no center vertex on its perimeter. Repeating the start
@@ -80,7 +135,12 @@ partial class Hud
             if (!floor) wedge[0] = P(origin);
             for (int i = 0; i < (floor ? 44 : 45); i++)
                 wedge[i + (floor ? 0 : 1)] = P(origin + Vector2.FromAngle(a - e.Angle + e.Angle * 2 * i / 44) * r);
-            DrawColoredPolygon(wedge, falling ? C(Gold, .12f) : C(0xe22432, .18f + .12f * progress));
+            DrawColoredPolygon(wedge, falling ? C(Gold, .12f * fill) : C(0xe22432, (.18f + .12f * progress) * fill));
+            if (strikes.Count > 0)
+            {
+                DrawPolyline(wedge, C(Black, .83f), width + 3, true);
+                DrawLine(wedge[^1], wedge[0], C(Black, .83f), width + 3);
+            }
             DrawPolyline(wedge, C(col, .9f), width, true); DrawLine(wedge[^1], wedge[0], C(col, .85f), width);
             if (!falling) Ellipse(origin, r * progress, col, .77f, 3, a - e.Angle, a + e.Angle);
             if (floor)
@@ -94,14 +154,9 @@ partial class Hud
                 var loc = P(origin); Label("闪避", loc.X, loc.Y + 34, 19, Cream, 1);
             }
         }
-        Ellipse(H.Pos, .63f, Jade, .77f, 2);
+        if (B.Training || B.Foes.Count > 8) Ellipse(H.Pos, .72f, Jade, .5f, 1.65f);
         if (H.Action == Move.Guard) Ellipse(H.Pos, 1.27f, H.Guard.Perfect ? Gold : Jade, .92f, 6, H.Face.Angle() - 1.2f, H.Face.Angle() + 1.2f, .65f);
-        if (H.Action == Move.Charge) Ellipse(H.Pos, 1.03f, H.Full ? Gold : Cream, .95f, 5, 0, Max(.005f, H.Charge / .7f * Tau));
-        if (H.Action == Move.Swing && H.Chain < 2 && H.Age > .07f && H.Age < .34f)
-        {
-            float a = H.Face.Angle() + H.SweepAngle;
-            for (int k = 0; k < 7; k++) Ellipse(H.Pos, 2.69f - k * .077f, 0xffcf69, .84f - k * .113f, 4, a - (1.32f - .11f * k) * H.Hand, a, .85f);
-        }
+        if (H.Action == Move.Charge) Ellipse(H.Pos, 1.03f, H.Full ? Gold : Cream, .95f, 5, 0, Max(.005f, H.ChargePower * Tau));
         if (H.Counter > 0) Ellipse(H.Pos, 1.25f, Gold, .9f, 3, 0, Max(.01f, H.Counter * Tau / 1.2f));
     }
     void Feedback()
@@ -114,8 +169,12 @@ partial class Hud
             int tint = n.Tint; float r = n.Radius;
             switch (n.Kind)
             {
+                case Effect.LampBreak or Effect.ThreadStep or Effect.CutStrings or Effect.DrumBeat:
+                    NightFlash(n, k); break;
                 case Effect.Sparks: GuardSparks(n, age, f); break;
-                case Effect.Rebound: BellBurst(n, k, f); break;
+                case Effect.Rebound: BellBurst(n, age, f); break;
+                case Effect.CounterHit: BodyImpact(n, age, f); break;
+                case Effect.SwordFall: SwordImpact(n, age, f); break;
                 case Effect.Ring:
                     float ramp = Min(1, age / Max(.07f, n.Duration - .27f));
                     float rad = Max(.02f, r < 0 ? r * (k - 1) : r * ramp);
@@ -147,7 +206,7 @@ partial class Hud
                 case Effect.Damage:
                     if (Settings.Numbers)
                     {
-                        var pos = P(n.At, 2.21f + k * .9f); Label(n.Text, pos.X, pos.Y, (int)(25 * r), tint, 1, false, Min(1, 2 * f));
+                        var pos = P(n.At, 3.11f + k * .9f); Label(n.Text, pos.X, pos.Y, (int)(25 * r), tint, 1, false, Min(1, 2 * f));
                     }
                     break;
                 case Effect.Defend:

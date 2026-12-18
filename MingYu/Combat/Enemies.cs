@@ -11,26 +11,27 @@ sealed partial class Battle
         Dec(ref e.Shock, dt); Dec(ref e.Air, dt); Dec(ref e.Mark, dt); Dec(ref e.Stagger, dt); Dec(ref e.SpawnTime, dt);
         Dec(ref e.Recoil, dt);
         e.Moving = false;
+        if (e.Lamp || Play != null && Play.Holds(e)) return;
         e.Pos = Bounds(e.Pos + e.Kick * dt); e.Kick *= Exp(-7f * dt);
         if (e.Stagger > 0 || e.SpawnTime > 0) return;
+        float lastClock = e.Clock;
         Dec(ref e.Clock, dt);
         var to = h.Pos - e.Pos; var d = Dir(to, e.Face); float distance = to.Length();
         switch (e.Intent)
         {
             case Intent.Track:
                 e.Face = d;
-                float reach = e.Kind switch { Role.King => 4.45f, Role.Caster => 9.3f, Role.Blade => 1.44f, Role.Elite => 3.47f, _ => 3.08f };
-                if (distance > reach)
-                {
-                    float speed = e.Boss ? 2.95f : e.Light ? 2.31f : 1.94f;
-                    if (e.Kind == Role.Blade) speed += .19f * (e.Id % 4);
-                    e.Moving = true; e.Walk += dt; e.Pos = Bounds(e.Pos + d * dt * speed);
-                }
-                else if (e.Clock <= 0)
+                float reach = e.Kind switch { Role.King => 4.45f, Role.Caster => 9.3f, Role.Blade => 1.44f, Role.Elite => 3.47f, Role.Weaver => 2.73f, _ => 3.08f };
+                if (Approach(e, d, distance, reach, dt)) break;
+                if (e.Clock <= 0)
                 {
                     bool hex = e.Kind == Role.Caster;
                     int count = Foes.Count(o => o.Intent is Intent.Wind or Intent.Strike && (o.Kind == Role.Caster) == hex);
-                    if (count < (hex ? 1 : Stage == 1 ? 2 : 3)) Prepare(e, d, false);
+                    if (count < (hex ? 1 : Stage == 1 ? 2 : 3) && (hex || !Tactics || WorldClock >= nextMelee))
+                    {
+                        Prepare(e, d, false);
+                        if (Tactics && !hex) nextMelee = WorldClock + (Stage == 1 ? .27 : e.Tough ? .32 : .18);
+                    }
                     else e.Clock = .14f;
                 }
                 break;
@@ -58,7 +59,12 @@ sealed partial class Battle
                 if (e.Clock == 0) e.Intent = Intent.Track;
                 break;
             case Intent.Broken:
-                if (e.Clock == 0) { e.Stance = 100; e.Intent = Intent.Track; }
+                if (e.CounterBroken && lastClock > CounterImpact.SwordTime && e.Clock <= CounterImpact.SwordTime)
+                {
+                    SoundAt(Sound.SwordFall);
+                    Fx(Effect.SwordFall, e.Pos, 1, .56f, 0xffb455, end: e.Face);
+                }
+                if (e.Clock == 0) { e.Stance = 100; e.Intent = Intent.Track; e.CounterBroken = false; }
                 break;
         }
     }
@@ -67,7 +73,7 @@ sealed partial class Battle
         e.Next = false;
         e.Attack = e.Kind switch
         {
-            Role.Blade => Strike.Slash,
+            Role.Blade or Role.Weaver => Strike.Slash,
             Role.Caster => Strike.Hex,
             Role.Elite when follow => Strike.Follow,
             Role.King when follow => Strike.Follow,
@@ -82,6 +88,7 @@ sealed partial class Battle
         }
         var (range, span, time, recovery) = e.Attack switch
         {
+            Strike.Slash when e.Kind == Role.Weaver => (3.32f, 1.24f, .88f, 1.03f),
             Strike.Slash => (1.98f, 1.41f, .67f, 1.1f),
             Strike.Hex => (1.53f, PI, 1.12f, 1.86f),
             Strike.Thrust => (e.Tough ? 4.3f : 3.93f, 0f, .93f, 1.05f),
@@ -107,13 +114,13 @@ sealed partial class Battle
         if (!e.Covers(Player.Pos)) return;
         int amount = e.Attack switch
         {
-            Strike.Slash => 60,
+            Strike.Slash => e.Kind == Role.Weaver ? 96 : 60,
             Strike.Hex => 75,
             Strike.Thrust => 110,
             Strike.Quake => 180,
             Strike.Follow => e.Boss ? 120 : 140,
             _ => 150
         };
-        Hurt(e, amount, !floor);
+        Hurt(e, e.Bound ? amount * 5 / 4 : amount, !floor);
     }
 }

@@ -40,7 +40,7 @@ internal static class LocalPlayer
                 info.WindowStyle = ProcessWindowStyle.Hidden;
                 info.EnvironmentVariables["APPDATA"] = dest;
                 info.EnvironmentVariables["LOCALAPPDATA"] = dest;
-                info.Arguments += " --windowed --position -6000,-5000 --resolution 1280x720 --audio-driver Dummy --quit-after 2200" +
+                info.Arguments += " --windowed --position -6000,-5000 --resolution 1280x720 --audio-driver Dummy --quit-after 5000" +
                     " --log-file \"" + Path.Combine(dest, "launcher.log") + "\" -- --qa-tour \"" + dest + "\"";
             }
             using (var player = Process.Start(info))
@@ -49,8 +49,11 @@ internal static class LocalPlayer
                 if (!player.WaitForExit(90000)) return 2;
                 if (player.ExitCode != 0) return player.ExitCode;
                 var log = File.ReadAllText(Path.Combine(root, @"output\runtime-check\launcher.log"));
-                return log.Contains("PRACTICE PASS") && log.Contains("GUARD PASS") &&
-                       log.Contains("COUNTER PASS") && log.Contains("TOUR PASS") &&
+                return log.Contains("PRACTICE PASS") && log.Contains("CROWD PASS") && log.Contains("GUARD PASS") &&
+                       log.Contains("ARTS PASS") && log.Contains("SCHOOLS PASS") && log.Contains("FIELD PASS") &&
+                       log.Contains("NIGHT PASS") && log.Contains("NIGHT CAMPAIGN PASS") &&
+                       log.Contains("COUNTER PASS normal") && log.Contains("COUNTER PASS gold") &&
+                       log.Contains("COUNTER PASS break") && log.Contains("TOUR PASS") &&
                        !log.Contains("ERROR:") && !log.Contains("WARNING:") ? 0 : 3;
             }
         }

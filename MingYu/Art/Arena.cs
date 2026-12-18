@@ -3,15 +3,30 @@ using System;
 using System.Collections.Generic;
 using static System.MathF;
 
-internal sealed class Arena
+internal sealed partial class Arena
 {
     readonly Random rng = new(613);
-    readonly Shapes m = new();
+    Shapes m = new();
     public readonly List<Vector3> Lights = new();
+    public readonly List<Vector3> Steam = new();
+    readonly Node3D floor;
+    void Shade(float x, float z, float w, float d)
+    {
+        var stain = Shapes.Attach(floor, ContactShadow.Mesh, new(x,.069f,z), false);
+        stain.Scale = new(w,1,d);
+    }
     float F(float a, float b) => Mathf.Lerp(a, b, rng.NextSingle());
     const int Wood = 0x713a30, Red = 0xb74128, Roof = 0x26334c, Rim = 0x393c50, Gold = 0xd49646;
-    public Arena(Node3D parent, bool temple)
+    public Arena(Node3D parent, Battlefield field)
     {
+        floor = parent;
+        if (!field.Fixed)
+        {
+            BuildField(parent, field);
+            Shapes.Attach(parent, m.Bake());
+            return;
+        }
+        bool temple = field.Site == Site.OldTemple;
         m.Box(0, -.34f, 0, 40, .5f, 34, temple ? 0x354561 : 0x405662);
         for (int j = -11; j <= 11; j++)
             for (int i = -10; i <= 10; i++)
@@ -42,6 +57,8 @@ internal sealed class Arena
                 m.Box(sign * 11.42f, .022f, i, .45f, .07f, .98f, temple ? 0x7585a2 : 0x748185);
             }
         }
+        Shapes.Attach(parent, m.Bake(), shadow: false);
+        m = new();
         if (temple) Temple(); else Market();
         for (int i = 0; i < 210; i++)
         {
@@ -58,14 +75,7 @@ internal sealed class Arena
         Shapes.Attach(parent, m.Bake());
     }
     const float Pi4 = PI * .25f;
-    void Lamp(float x, float y, float z, float r)
-    {
-        m.Tube(x, y - .64f * r, z, .08f * r, .08f * r, r * 1.1f, Red);
-        m.Tube(x, y - .33f * r, z, .18f * r, .18f * r, .7f * r, 0x5b2926);
-        m.Gem(x, y, z, .27f * r, .33f * r, 1, 0xff6224, 8);
-        m.Tube(x, y - .16f * r, z, .272f * r, .264f * r, .32f * r, 0xffb238, 8, 1, 1.4f);
-        Lights.Add(new(x, y, z));
-    }
+    void Lamp(float x, float y, float z, float r) => PaperLight(x, y, z, r * .72f);
     void RoofTop(float x, float z, float y, float w, float d)
     {
         int count = (int)(w / .235f);
@@ -151,7 +161,7 @@ internal sealed class Arena
             Rail(t * 11.67f, -7.3f, true, 12, false);
             for (int j = -1; j <= 1; j++)
             {
-                float x = t * 11.71f, z = 5.64f * j;
+                float x = t * 12.88f, z = 5.64f * j;
                 m.Tube(x, 0, z, .09f, .09f, 2.9f, Wood);
                 m.Box(x - t * .4f, 2.74f, z, 1.14f, .12f, .12f, 0x4f3431);
                 Lamp(x - t * .74f, 2.12f, z, 1.4f);
@@ -163,7 +173,7 @@ internal sealed class Arena
                 }
             }
             Rail(t < 0 ? -12 : 3, 7.58f, false, 7, false);
-            Tree(t * 11.85f, 8.73f); Tree(t * 12.5f, -6.84f);
+            Tree(t * 14.03f, 9.43f); Tree(t * 14.15f, -7.20f);
         }
         m.Box(0, .003f, 9.5f, 31, .05f, 3.7f, 0x1d414f);
         for (int j = 0; j < 120; j++) m.Box(F(-14, 14), .05f, F(7.8f, 11.5f), F(.15f, 1.27f), .008f, .033f, 0x326273);

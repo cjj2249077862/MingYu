@@ -70,8 +70,8 @@ partial class Hud : Node2D
         {
             for (int i = 0; i < 10; i++) Frame(i * 6, i * 6, 1600 - i * 12, 900 - i * 12, 0xe72117, H.Flash * (1 - i * .1f), 7);
         }
-        Bar(83, 32, 284, 20, H.Life / 900f, 0xd74332); Bar(83, 62, 232, 9, H.Stamina / 100, Jade);
-        Label(H.Life + " / 900", 214, 41, 17, Cream, 1);
+        Bar(83, 32, 284, 20, H.Life / 900f, 0xcd3729); Bar(83, 62, 232, 9, H.Stamina / 100, 0x38bbcc);
+        Label(H.Life + " / 900", 220, 41, 18, Cream, 1);
         Diamond(55, 55, 46, Gold); Diamond(55, 55, 44, Black); Insignia(55, 55, 32, Gold);
         for (int i = 0; i < 4; i++)
         {
@@ -79,8 +79,12 @@ partial class Hud : Node2D
         }
         if (B.Stage != Rooms.Finale)
         {
-            Label(Rooms.Label(B.Stage, B.Hard), 1542, 46, 32, Cream, 2, true);
-            Label($"第 {Math.Max(1, B.Wave)} / {B.Waves} 波", 1542, 88, 20, Gold, 2);
+            if (B.Stage is Rooms.Fork or Rooms.Stairs)
+                Box(B.Assault != null ? 1276 : 1395, 19, B.Assault != null ? 307 : 188,
+                    B.Assault?.Beats > 0 ? 111 : 88, Black, .72f);
+            Label(B.Formation == CrowdDrill.Compact ? "鬼市旧场" : Rooms.Label(B.Stage, B.Hard), 1542, 46, 32, Cream, 2, true);
+            if (B.Stage >= Rooms.Fork) NightStatus();
+            else Label($"第 {Math.Max(1, B.Wave)} / {B.Waves} 波", 1542, 88, 20, Gold, 2);
         }
         else
         {
@@ -93,60 +97,127 @@ partial class Hud : Node2D
         }
         Box(1556, 29, 21, 36, Red); Label(B.Training ? "试" : B.Stage.ToString(), 1566, 46, 15, Cream, 1);
         if (H.Combo > 1) { Label(H.Combo.ToString(), 1477, 167, 64, Gold, 2, true); Label("连击", 1490, 180, 25, Cream, 0, true); Line(1422, 206, 1422 + 117 * H.ComboLeft / 2.5f, 198, Gold, 3); }
-        int index = 0;
+        int index = H.Arts.Active ? ArtStatus() : 0;
         foreach (var gift in H.Gifts) Label("◆  " + Blessings.Name(gift), 26, 135 + index++ * 30, 18, Gold);
         Skill(697, "Q", "锁魂", H.CoolQ, false);
         Skill(800, "E", H.Counter > 0 ? "反击" : "震魂", H.Counter > 0 ? 0 : H.CoolE, H.Counter > 0);
         Skill(903, "R", H.Energy == 4 ? "归寂" : $"{H.Energy} / 4", H.Energy == 4 ? 0 : -1, H.Energy == 4);
-        Box(18, 811, 413, 69, Black, .8f);
-        Label("左键  连击    右键  蓄力    F  格挡", 34, 830, 18, Cream);
-        Label("WASD  移动    Shift  闪避    Esc  暂停", 34, 858, 17, Muted);
-        if (B.Training) Label("修 习   ·   不计入纪录", 1570, 850, 20, Gold, 2);
-        else Label($"{B.Stage} / {Rooms.Finale}     ·     斩敌  {B.Kills}     ·     {(int)B.Time / 60:00} : {(int)B.Time % 60:00}", 1566, 850, 20, Cream, 2);
-        if (Game.RoomIntro > 0 && Page == Screen.Fight)
+        if (B.Training)
+        {
+            Box(18, 811, 413, 69, Black, .8f);
+            Label("左键  连击    右键  蓄力    F  格挡", 34, 830, 18, Cream);
+            Label("WASD  移动    Shift  闪避    Esc  暂停", 34, 858, 17, Muted);
+        }
+        if (B.Crowd && B.Formation is CrowdDrill.Waves or CrowdDrill.Compact)
+        {
+            var floor = B.Field;
+            Box(1193, 816, 379, 62, Black, .74f);
+            Label($"{floor.Width:0.##} × {floor.Depth:0.##} 米    ·    {(floor.Fixed ? "固定" : "跟随")}镜头", 1555, 834, 19, Gold, 2);
+            Label("围攻修习    ·    不计入纪录", 1555, 861, 16, Cream, 2);
+        }
+        else if (B.NightPractice)
+        {
+            Box(1275, 831, 308, 39, Black, .76f);
+            Label("夜行修习   ·   N 重选   ·   不计纪录", 1570, 850, 18, Gold, 2);
+        }
+        else if (B.Training) Label("修 习   ·   不计入纪录", 1570, 850, 20, Gold, 2);
+        else if (Page == Screen.Pause) Label($"{B.Stage} / {Rooms.Finale}     ·     斩敌  {B.Kills}     ·     {(int)B.Time / 60:00} : {(int)B.Time % 60:00}", 1566, 850, 20, Cream, 2);
+        if (Game.RoomIntro > 0 && Page == Screen.Fight && B.Training)
         {
             float f = Clamp(Game.RoomIntro * 2.6f);
-            Box(535, 124, 530, 68, Black, f * .74f);
-            Label(Rooms.Label(B.Stage, B.Hard), 800, 157, 38, Gold, 1, true, f);
+            if (B.InTrial)
+            {
+                Box(483, 98, 634, 68, Black, f * .82f);
+                int tint = Disciplines.Tint(B.Trial);
+                Label($"{Disciplines.Name(B.Trial)}流  ·  {H.Arts.Total}阶", 510, 132, 24, tint, a: f);
+                Line(697, 117, 697, 147, tint, 2, .58f * f);
+                Label(Disciplines.Guide(B.Trial), 904, 132, 21, Cream, 1, a: f);
+            }
+            else if (B.Formation is CrowdDrill.Melee or CrowdDrill.Gather or CrowdDrill.Toll)
+            {
+                string move = B.Formation switch
+                {
+                    CrowdDrill.Melee => "按住左键三连击　·　或蓄满右键再松开",
+                    CrowdDrill.Gather => "Q 拉到身前　·　左键上金纹　·　E 引爆",
+                    _ => "等敌人靠近　·　按 R 震飞敌群"
+                };
+                Box(534, 122, 532, 52, Black, f * .73f);
+                Label(move, 800, 148, 22, Cream, 1, a: f);
+            }
+            else if (B.Duel)
+            {
+                string drill = B.Drill switch { DuelDrill.Marked => "金纹  ·  破阵钟印", DuelDrill.Break => "破势  ·  半架势", _ => "普通反击" };
+                Box(555, 116, 490, 85, Black, f * .78f);
+                Label(drill, 800, 141, 29, Gold, 1, true, f);
+                Label("重练第一刀      1  普通      2  金纹      3  破势", 800, 177, 18, Cream, 1, a: f);
+            }
         }
+        if (B.Stage is Rooms.Fork or Rooms.Stairs) { NightHints(); return; }
         string hint = B.Stage switch
         {
+            3 when B.InTrial => "1 共鸣    2 御钟    3 重钟      Tab 换阶位     V 重选",
+            1 when H.Arts.Active => Disciplines.Guide(H.Arts.Last),
             1 => "鼠标指向敌人  ·  按住左键横扫  ·  E 引爆金纹",
             2 => "Q 聚拢刀鬼  ·  满蓄重击可打断枪刺",
+            3 when B.Crowd && B.Formation is CrowdDrill.Waves or CrowdDrill.Compact =>
+                "1  连击    2  聚怪    3  清场      4  旧场    T  桥头",
+            3 when B.Crowd => "1  连击重砸      2  聚怪引爆      3  万鬼归寂      T  四波围攻",
             3 => "四格回响后按 R 清场  ·  躲出带斜纹的符阵",
             4 => "金纹持续四秒  ·  完美格挡可接 E 反击",
             _ => DuelHint()
         };
-        if (Game.PageAge < 7 || B.Training)
+        if (B.Training || Game.RoomIntro > 0 && H.Combo == 0 && B.Kills == 0)
         {
-            Box(511, 729, 578, 44, Black, .74f);
-            Label(hint, 800, 751, 20, Cream, 1);
+            float alpha = B.Training ? 1 : Mathf.SmoothStep(0, .64f, Game.RoomIntro);
+            Box(511, 729, 578, 44, Black, .74f * alpha);
+            Label(hint, 800, 751, 20, Cream, 1, a: alpha);
         }
     }
     void Skill(float x, string key, string text, float cd, bool lit)
     {
-        int shade = lit ? Gold : cd != 0 ? 0x8c9398 : Cream;
-        Box(x - 44, 790, 88, 89, Black, .94f); Frame(x - 44, 790, 88, 89, shade, lit ? 1 : .52f, lit ? 3 : 1);
-        Box(x - 16, 777, 32, 26, shade);
+        int shade = lit ? Gold : cd != 0 ? 0x98a3ad : 0xf5c379;
+        bool caption = B.Training || cd > 0 || lit || Page == Screen.Pause;
+        if (lit) Halo(new(x,831), 95, 0xfa8c20,.5f);
+        Box(x - 44, 790, 88, 89, Black, .91f); Frame(x - 44, 790, 88, 89, shade, lit ? 1 : .76f, lit ? 3 : 1);
+        Box(x - 18, 775, 36, 30, Black); Box(x - 16, 777, 32, 26, cd != 0 ? shade : Cream);
         Label(key, x, 790, 18, Black, 1, false, 1, false);
-        if (key == "R") Insignia(x, 826, 21, shade);
+        float mid = caption ? 826 : 837;
+        if (key == "R") Insignia(x, mid, caption ? 22 : 28, shade);
         else if (key == "Q")
         {
+            Vector2 along = new Vector2(1,-1).Normalized();
+            var origin = new Vector2(x,mid);
             for (int i = -1; i <= 1; i++)
             {
-                float cx = x + 8 * i, y = 824 - 8 * i;
-                DrawArc(new(cx, y), 7, 0, Tau, 14, C(shade), 3, true);
+                var p = origin + along * ((caption ? 14 : 18) * i);
+                float half = caption ? 4.5f : 5.8f;
+                var a = p - along * half;
+                var b = p + along * half;
+                DrawArc(a, 5, PI*.25f, PI*1.25f, 10, C(shade), 3.6f, true);
+                DrawArc(b, 5, PI*1.25f, PI*2.25f, 10, C(shade), 3.6f, true);
+                var v = along.Orthogonal() * 5;
+                DrawLine(a-v,b-v,C(shade),3.6f,true);
+                DrawLine(a+v,b+v,C(shade),3.6f,true);
             }
-            Line(x - 19, 843, x + 17, 807, shade, 2);
+            for (int j=-1;j<=1;j+=2)
+                DrawLine(origin+along*(4*j),origin+along*(15*j),C(shade),3,true);
         }
         else
         {
-            for (int i = 0; i < 4; i++) Box(x - 16 + i * 8, 811 + Abs(i - 1) * 2, 6, 14, shade);
-            Box(x - 13, 827, 25, 9, shade);
-            Line(x - 16, 828, x - 7, 836, shade, 6);
+            for (int i = 0; i < 4; i++)
+            {
+                float top = mid - 16 + Abs(i-1) * 2;
+                Box(x - 15 + i * 8, top, 6.5f, mid-2-top, shade);
+            }
+            DrawColoredPolygon([new(x-15,mid), new(x+15,mid), new(x+12,mid+8),
+                new(x+9,mid+16), new(x-8,mid+16), new(x-14,mid+9)], C(shade));
+            Line(x-19,mid+3,x-9,mid-6,Black,10);
+            Line(x-19,mid+3,x-9,mid-6,shade,6);
+            Line(x-18,mid+2,x-9,mid+13,shade,6);
+            if (!caption) Box(x-9,mid+18,19,5,shade);
         }
         if (lit) Frame(x - 47, 787, 94, 95, Gold, .34f + .23f * Sin(T * 8), 3);
-        Label(cd > 0 ? cd.ToString("0.0") + "s" : text, x, 858, 19, shade, 1);
+        if (caption) Label(cd > 0 ? cd.ToString("0.0") + "s" : text, x, 858, 19, shade, 1);
     }
     public override void _Draw()
     {
@@ -154,7 +225,7 @@ partial class Hud : Node2D
         Ambience();
         if (Page is Screen.Fight or Screen.Pause)
         {
-            CounterLight(); Telegraphs(); Feedback(); Status(); GuardCue();
+            CounterLight(); ArtAuras(); WeaponEffects(); DrawNumbers(); NightCues(); Telegraphs(); Feedback(); Bearings(); Status(); GuardCue();
         }
         if (Page != Screen.Fight) Menus();
     }

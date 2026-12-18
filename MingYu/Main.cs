@@ -2,8 +2,9 @@ using Godot;
 using System;
 using System.Linq;
 
-enum Screen { Title, Fight, Pick, Path, Pause, Abandon, Win, Death, PracticeDone, Guide }
-enum Choice { None, Start, Crowd, Duel, Exit, Resume, Leave, Confirm, Sound, Shake, Numbers, Menu, First, Second, Third, Reroll, Guide }
+enum Screen { Title, Fight, Pick, Path, Pause, Abandon, Win, Death, PracticeDone, Guide, Schools, Night, Summit }
+enum Choice { None, Start, Crowd, Duel, Exit, Resume, Leave, Confirm, Sound, Shake, Numbers, Menu, First, Second, Third, Reroll, Guide,
+    Trial, Original, TrainSoul, TrainOrbit, TrainMountain, Night, Again, EnterTemple, NextSchool }
 
 public partial class Main : Node3D
 {
@@ -32,6 +33,7 @@ public partial class Main : Node3D
     {
         string[] args = OS.GetCmdlineUserArgs();
         Prefs.Sandbox = args.Any(s => s.StartsWith("--qa-"));
+        controls.Replay = Prefs.Sandbox;
         rng = Prefs.Sandbox ? new Random(279) : new Random();
         Prefs.Read();
         if (args.Contains("--qa-check")) { Checks.Run(this); return; }
@@ -40,7 +42,13 @@ public partial class Main : Node3D
         View = new(this); Hud = new Hud { Game = this }; AddChild(Hud);
         Title(); SetupPreview(args);
     }
-    Battle BuildFight() => new(Prefs.Sandbox ? 279 : null) { Effects = Hud.Spawn, Audio = Sounds.Trigger, Shake = View.Shake };
+    Battle BuildFight() => new(Prefs.Sandbox ? 279 : null)
+        { Effects = ShowEffect, Audio = Sounds.Trigger, Shake = View.Shake, Impulse = View.OnStrike, CounterLanded = View.OnImpact };
+    void ShowEffect(Notice n)
+    {
+        if (n.Kind == Effect.Fracture) View.GroundHit.Strike(n, Fight.WorldClock);
+        Hud.Spawn(n);
+    }
     void Title()
     {
         View.Clear(); Hud.Reset(); Fight = BuildFight(); Fight.Begin(Rooms.Finale); Fight.Doors.Clear();
@@ -51,14 +59,22 @@ public partial class Main : Node3D
     }
     void SetPage(Screen s)
     {
+        if (s == Screen.Pause) NextArt = Fight.Player.Arts.Last;
         Page = s; PageAge = 0; controls.Reset(); Fight.DiscardInput(); Hud.ClearButtons();
     }
-    internal void Begin(int room, bool hard = false, bool practice = false, bool fresh = false)
+    internal void Begin(int room, bool hard = false, bool practice = false, bool fresh = false,
+        DuelDrill drill = DuelDrill.Standard)
     {
         if (fresh) Fight = BuildFight();
-        View.Clear(); Hud.Reset(); Fight.Begin(room, hard, practice);
+        View.Clear(); Hud.Reset(); Fight.Begin(room, hard, practice, drill);
+        View.FrameEntry(Fight);
         RoomIntro = 2.18f;
         SetPage(Screen.Fight);
+    }
+    void BeginCrowd(CrowdDrill drill)
+    {
+        Begin(Rooms.Siege, practice: true, fresh: true);
+        Fight.ArrangeCrowd(drill);
     }
     void Complete()
     {
@@ -67,7 +83,14 @@ public partial class Main : Node3D
         bool win = b.Stage == Rooms.Finale;
         Prefs.Record(b, win);
         if (win) { SetPage(Screen.Win); Sounds.Trigger(Sound.Victory); return; }
+        if (b.Stage == Rooms.Stairs)
+        {
+            SetPage(Screen.Summit);
+            Sounds.Trigger(Sound.Select);
+            return;
+        }
         Rooms.ApplyRecovery(b);
+        NextArt = b.Player.Arts.Last;
         Reroll = b.Hard; Cards = Blessings.Deal(b.Player.Gifts, rng);
         SetPage(Screen.Pick); Sounds.Trigger(Sound.Select);
     }
@@ -78,12 +101,31 @@ public partial class Main : Node3D
         switch (choice)
         {
             case Choice.Exit: Shutdown(); return;
-            case Choice.Start: Begin(1, fresh: true); return;
-            case Choice.Crowd: Begin(Rooms.Siege, practice: true, fresh: true); return;
+            case Choice.Night: SetPage(Screen.Night); return;
+            case Choice.Again: ReplayNight(); return;
+            case Choice.NextSchool: CycleNight(1); return;
+            case Choice.EnterTemple:
+                if (Page == Screen.Summit && PageAge > .28f) Begin(Rooms.Finale);
+                return;
+            case Choice.Start:
+                if (Page == Screen.Title || Fight.Player.Arts.Active) OpenSchools(false);
+                else Begin(1, fresh: true);
+                return;
+            case Choice.Original: Begin(1, fresh: true); return;
+            case Choice.Trial:
+                if (Page == Screen.PracticeDone && Fight.InTrial) StartArt(Fight.Trial, true, Fight.Player.Arts.Total);
+                else OpenSchools(true);
+                return;
+            case Choice.TrainSoul:
+            case Choice.TrainOrbit:
+            case Choice.TrainMountain:
+                NextArt = Disciplines.Schools[choice - Choice.TrainSoul];
+                return;
+            case Choice.Crowd: BeginCrowd(Page == Screen.PracticeDone ? Fight.Formation : CrowdDrill.Waves); return;
             case Choice.Duel: Begin(Rooms.Finale, practice: true, fresh: true); return;
             case Choice.Guide: SetPage(Screen.Guide); return;
             case Choice.Menu: Title(); return;
-            case Choice.Resume: SetPage(Screen.Fight); return;
+            case Choice.Resume: SetPage(Fight.Cleared && Fight.Stage == Rooms.Stairs ? Screen.Summit : Screen.Fight); return;
             case Choice.Leave: SetPage(Screen.Abandon); return;
             case Choice.Confirm: Prefs.Record(Fight); Title(); return;
             case Choice.Sound: Prefs.Mute = !Prefs.Mute; Prefs.Save(); break;
@@ -95,10 +137,13 @@ public partial class Main : Node3D
             case Choice.First:
             case Choice.Second:
             case Choice.Third:
-                if (PageAge < .24f) return;
                 int slot = choice - Choice.First;
+                if (Page == Screen.Night) { BeginNight(slot); return; }
+                if (Page == Screen.Schools) { StartArt(Disciplines.Schools[slot], ChoosingTrial); return; }
+                if (PageAge < .24f) return;
                 if (Page == Screen.Pick && slot < Cards.Length)
                 {
+                    if (Fight.Player.Arts.Active && Rooms.GivesRank(Fight.Stage)) Fight.Player.Arts.Learn(NextArt);
                     Fight.Player.Gifts.Add(Cards[slot]);
                     if (Rooms.HasChoice(Fight.Stage + 1)) SetPage(Screen.Path);
                     else Begin(Fight.Stage + 1);
@@ -108,6 +153,10 @@ public partial class Main : Node3D
         }
     }
     public override void _Input(InputEvent e)
+    {
+        if (!Prefs.Sandbox) HandleInput(e);
+    }
+    void HandleInput(InputEvent e)
     {
         if (Hud == null || exiting) return;
         if (e is InputEventKey { Pressed: true, Echo: false } key)
@@ -119,23 +168,42 @@ public partial class Main : Node3D
             }
             if (k == Key.Escape)
             {
-                if (Page is Screen.Fight or Screen.Abandon) SetPage(Screen.Pause);
+                if (Page == Screen.Abandon && Fight.Cleared) SetPage(Screen.Summit);
+                else if (Page is Screen.Fight or Screen.Abandon) SetPage(Screen.Pause);
                 else if (Page == Screen.Pause) Select(Choice.Resume);
-                else if (Page is Screen.Guide or Screen.Win or Screen.Death or Screen.PracticeDone) Title();
+                else if (Page is Screen.Guide or Screen.Schools or Screen.Win or Screen.Death or Screen.PracticeDone or Screen.Night) Title();
+                else if (Page == Screen.Summit) SetPage(Screen.Abandon);
                 else if (Page == Screen.Title) Shutdown();
                 return;
             }
-            if (Page is Screen.Pick or Screen.Path)
+            if (NightKey(k) || ArtKey(k)) return;
+            if (Page is Screen.Pick or Screen.Path or Screen.Schools)
             {
                 Select(k switch { Key.Key1 => Choice.First, Key.Key2 => Choice.Second, Key.Key3 => Choice.Third, Key.Tab => Choice.Reroll, _ => Choice.None }); return;
             }
+            if (Page == Screen.Fight && Fight.Duel && k is Key.Key1 or Key.Key2 or Key.Key3)
+            {
+                var drill = k == Key.Key2 ? DuelDrill.Marked : k == Key.Key3 ? DuelDrill.Break : DuelDrill.Standard;
+                Begin(Rooms.Finale, practice: true, fresh: true, drill: drill);
+                return;
+            }
+            if (Page is Screen.Fight or Screen.PracticeDone && Fight.Crowd && k is Key.Key1 or Key.Key2 or Key.Key3 or Key.Key4 or Key.T)
+            {
+                BeginCrowd(k switch { Key.Key1 => CrowdDrill.Melee, Key.Key2 => CrowdDrill.Gather,
+                    Key.Key3 => CrowdDrill.Toll, Key.Key4 => CrowdDrill.Compact, _ => CrowdDrill.Waves });
+                return;
+            }
             if (Page == Screen.Title)
             {
-                Select(k switch { Key.Enter => Choice.Start, Key.T => Choice.Crowd, Key.B => Choice.Duel, Key.H => Choice.Guide, _ => Choice.None }); return;
+                Select(k switch { Key.Enter => Choice.Start, Key.N => Choice.Night, Key.V => Choice.Trial, Key.T => Choice.Crowd, Key.B => Choice.Duel, Key.H => Choice.Guide, _ => Choice.None }); return;
             }
             if (k == Key.Enter && PageAge > .3f && Page is Screen.Win or Screen.Death or Screen.PracticeDone)
             {
-                Select(Fight.Training ? (Fight.Stage == Rooms.Finale ? Choice.Duel : Choice.Crowd) : Choice.Start); return;
+                if (Fight.NightPractice) Select(Choice.Again);
+                else if (Fight.Duel) Begin(Rooms.Finale, practice: true, fresh: true, drill: Fight.Drill);
+                else if (Fight.InTrial) Select(Choice.Trial);
+                else Select(Fight.Training ? Choice.Crowd : Choice.Start);
+                return;
             }
         }
         if (Page == Screen.Fight) controls.Read(e);
@@ -149,6 +217,7 @@ public partial class Main : Node3D
     }
     public override void _PhysicsProcess(double delta)
     {
+        if (pressure != null && !exiting) { pressure.Step((float)delta); return; }
         if (exiting || Page != Screen.Fight || Prefs.Sandbox || Hud == null) return;
         StepGame((float)delta, controls.Poll(View.Ground(GetViewport().GetMousePosition())));
     }
@@ -162,6 +231,12 @@ public partial class Main : Node3D
     {
         if (Hud == null || exiting) return;
         float dt = Math.Min(.05f, (float)delta);
+        if (pressure != null && pressure.Measure()) { Shutdown(); return; }
+        if (combatMovie) { CombatTour(); if (exiting) return; }
+        if (artMovie) { ArtTour(); if (exiting) return; }
+        if (fieldMovie) { FieldTour(); if (exiting) return; }
+        if (marketMovie) { MarketTour(); if (exiting) return; }
+        if (nightMovie) { NightTour(); if (exiting) return; }
         PageAge += dt;
         if (Page is Screen.Fight or Screen.Title or Screen.Guide)
         {
@@ -171,7 +246,8 @@ public partial class Main : Node3D
         }
         else dt = 0;
         View.Draw(Fight, Timer, dt, Page is Screen.Title or Screen.Guide, Prefs.Shake);
-        Sounds.Tick(dt, Fight.Stage == Rooms.Finale && Page == Screen.Fight, Prefs.Mute, Fight.SlowMotion.Strength);
+        Sounds.Tick(dt, Fight.Stage == Rooms.Finale && Page == Screen.Fight, Prefs.Mute, Fight.SlowMotion.Strength,
+            Page == Screen.Fight && Fight.Player.Action == Move.Charge && !Fight.Player.Full);
         Hud.QueueRedraw();
         CapturePreview();
         if (tourEnabled) Tour();

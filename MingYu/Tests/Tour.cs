@@ -23,7 +23,7 @@ public partial class Main
     void Send(Key key)
     {
         using var input = new InputEventKey { Pressed = true, Keycode = key, PhysicalKeycode = key };
-        _Input(input);
+        HandleInput(input);
     }
     void VerifyPractice()
     {
@@ -36,7 +36,12 @@ public partial class Main
             if (!Fight.Training || Fight.Stage != stage || Fight.Player.Energy != 4)
                 throw new Exception("Practice start");
             Send(Key.R);
-            StepGame(1 / 60f, controls.Poll(Vector2.Up));
+            using (var stray = new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left })
+                _Input(stray);
+            var cmd = controls.Poll(Vector2.Up);
+            if (!controls.Replay || !cmd.R || cmd.Swing || cmd.Held || cmd.MoveDir != Vector2.Zero)
+                throw new Exception("Desktop input contaminated the scripted practice");
+            StepGame(1 / 60f, cmd);
             if (Fight.Player.Action != Move.Ultimate) throw new Exception("Practice R");
             for (int frame = 0; frame < 7200 && Page == Screen.Fight; frame++)
                 StepGame(1 / 60f, Autoplay.Decide(Fight));
@@ -44,6 +49,9 @@ public partial class Main
                 throw new Exception("Training result");
             Send(Key.Escape);
         }
+        VerifyCrowdShortcuts();
+        VerifyArtTrials();
+        VerifyNightShortcuts();
         GD.Print("PRACTICE PASS guide / siege / duel / R / records unchanged");
     }
     void Tour()
@@ -51,7 +59,7 @@ public partial class Main
         try
         {
             tourFrame++;
-            if (tourFrame > 2000) throw new Exception("QA timeout");
+            if (tourFrame > 4700) throw new Exception("QA timeout");
             if (Page != lastScreen) { lastScreen = Page; lastPage = tourFrame; GD.Print("UI ", Page, " room ", Fight.Stage, " HP ", Fight.Player.Life); }
             if (tourFrame - lastPage < 5) return;
             PageAge = 1;
@@ -62,23 +70,38 @@ public partial class Main
                     if (!checkedPractice)
                     {
                         VerifyPractice();
+                        VerifySchoolRewards();
+                        VerifyNightCampaign();
                         checkedPractice = true;
-                        checkingGuard = true;
-                        Send(Key.B);
+                        Send(Key.N);
                         return;
                     }
                     using (var mouse = new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left, Position = new(321, 475) })
-                        _Input(mouse);
-                    if (Page != Screen.Fight) throw new Exception("Start button");
+                        HandleInput(mouse);
+                    if (Page != Screen.Schools || ChoosingTrial) throw new Exception("Start button");
+                    break;
+                case Screen.Night:
+                    TourShot("night-menu");
+                    if (Hud.Hit(new(1260, 490)) != Choice.Third || Hud.Hit(new(800, 710)) != Choice.NextSchool)
+                        throw new Exception("Night practice mouse targets");
+                    Send(Key.Escape);
+                    checkingGuard = true;
+                    Send(Key.B);
+                    break;
+                case Screen.Schools:
+                    TourShot("schools");
+                    Send(Key.Key1);
+                    if (Page != Screen.Fight || Fight.Player.Arts[Art.Soul] != 1) throw new Exception("School selection");
                     break;
                 case Screen.Fight:
                     if (checkingGuard) { CheckCounter(); return; }
                     if (!firstPause) { firstPause = true; Send(Key.Escape); break; }
                     if (secondStart)
                     {
-                        if (Fight.Player.Gifts.Count > 0 || Fight.Kills > 0 || Fight.Player.Life != 900 || Fight.Player.Energy != 0 || cardsSeen != 4)
+                        if (Fight.Player.Gifts.Count > 0 || Fight.Player.Arts.Total != 1 || Fight.Kills > 0 ||
+                            Fight.Player.Life != 900 || Fight.Player.Energy != 0 || cardsSeen != 5)
                             throw new Exception("Replay not clean");
-                        GD.Print("TOUR PASS title-click / pause / death / replay / rewards x4 / 5 rooms / win / replay");
+                        GD.Print("TOUR PASS title-click / pause / death / replay / rewards x5 / 7 rooms / win / replay");
                         timings.Sort();
                         if (timings.Count > 0) GD.Print($"QA accelerated run x6, frames {timings.Count}, median {timings[timings.Count / 2]:F2} ms");
                         Shutdown(); tourEnabled = false; return;
@@ -105,9 +128,18 @@ public partial class Main
                     if (!checkingGuard) TourShot("pause");
                     Send(Key.Escape);
                     break;
-                case Screen.Pick: TourShot("pick"); cardsSeen++; Send(Key.Key1); break;
-                case Screen.Path: TourShot("branch"); Send(Key.Key1); break;
-                case Screen.Win: TourShot("win"); secondStart = true; Send(Key.Enter); break;
+                case Screen.Pick:
+                    if (Fight.Player.Arts[Art.Soul] != cardsSeen + 1 || NextArt != Art.Soul)
+                        throw new Exception("Lost a school rank before reward");
+                    TourShot(Fight.Stage == Rooms.Fork ? "fifth-gift" : "pick"); cardsSeen++; Send(Key.Key1); break;
+                case Screen.Path: TourShot(Fight.Stage == 4 ? "third-branch" : "branch"); Send(Key.Key1); break;
+                case Screen.Summit:
+                    if (Fight.Assault.Fallen != Fight.Assault.Total || Fight.Player.Gifts.Count != 5)
+                        throw new Exception("Skipped reinforcements or rewards");
+                    TourShot("summit"); Send(Key.Enter); break;
+                case Screen.Win:
+                    if (Fight.Player.Arts[Art.Soul] != 5) throw new Exception("Missing final rank");
+                    TourShot("win"); secondStart = true; Send(Key.Enter); break;
                 default: throw new Exception("unexpected page");
             }
         }

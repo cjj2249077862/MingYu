@@ -65,7 +65,7 @@ static class Checks
         for (int j = 0; j < 100; j++)
         {
             Fighter h = new();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < Rooms.Fork; i++)
             {
                 var cards = Blessings.Deal(h.Gifts, random);
                 good &= cards.Length == 3 && cards.Distinct().Count() == 3;
@@ -73,7 +73,7 @@ static class Checks
                 {
                     good &= !h.Has(g) && (Blessings.Book[g].Requires is not Gift r || h.Has(r));
                 }
-                if (i is 1 or 3)
+                if (Rooms.HasChoice(i + 1))
                 {
                     var next = Blessings.Deal(h.Gifts, random, cards);
                     int fresh = Blessings.Book.Keys.Count(g => !h.Has(g) && !cards.Contains(g) &&
@@ -83,8 +83,8 @@ static class Checks
                 h.Gifts.Add(cards[random.Next(3)]);
             }
         }
-        Expect(good, "400 card offers, no duplicates or missing prerequisites");
-        Expect(rerolls, "200 elite rerolls prioritize fresh cards");
+        Expect(good, "500 card offers, no duplicates or missing prerequisites");
+        Expect(rerolls, "300 elite rerolls prioritize fresh cards");
     }
     public static void Run(Main main)
     {
@@ -93,8 +93,14 @@ static class Checks
             FightTests();
             ParryChecks.Run(Expect);
             CounterTimeChecks.Run(Expect);
+            ImpactChecks.Run(Expect);
+            WeaponChecks.Run(Expect);
+            WeaponChecks.Arts(Expect);
+            FieldChecks.Run(Expect);
+            NightChecks.Run(Expect);
             Cards();
-            for (int i = 0; i < 4; i++) try { Autoplay.Route(i); } catch (Exception e) { Expect(false, e.Message); }
+            ArtRoutes.Run(Expect);
+            for (int i = 0; i < 8; i++) try { Autoplay.Route(i); } catch (Exception e) { Expect(false, e.Message); }
         }
         catch (Exception e) { Expect(false, e.ToString()); }
         GD.Print("MINGYU checks failed: " + failures);

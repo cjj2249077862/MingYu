@@ -1,5 +1,6 @@
 # 本地运行检查产物（日志、缓存、依赖与截图）
 /output/runtime-check/
+/output/playtest/
 /鸣狱.exe
 
 # 编辑器与系统生成的文件

@@ -5,38 +5,44 @@ using System.Collections.Generic;
 sealed partial class Battle
 {
     enum WaveKind { Punch, Counter, Ultimate, Echo, Magnet }
-    sealed class Pulse(Vector2 pos, float radius, float delay, float travel, int power, WaveKind type, bool rebound = false)
+    sealed class Pulse(Vector2 pos, float radius, float delay, float travel, int power, WaveKind type)
     {
         public readonly Vector2 Center = pos;
         public readonly float Radius = radius, Travel = travel;
         public readonly int Power = power;
         public readonly WaveKind Type = type;
-        public readonly bool Rebound = rebound;
+        public CounterImpact Strongest;
+        public Song Souls;
         public float Age = -delay;
-        public int Count;
-        public bool Started;
+        public int Count, StrikeId;
+        public bool Started, Resolved;
         public HashSet<int> Hit = new();
+        public bool Reaches(Mob e, float reach) => e.Pos.DistanceTo(Center) <= reach + e.Radius * .32f;
     }
     readonly List<Pulse> pulses = new();
     void Punch(bool big)
     {
         var h = Player; h.Connected = true;
-        bool rebound = !big && h.ReturnHit && SlowMotion.Active;
+        bool rebound = !big && h.ReturnHit;
+        float radius = (big ? 7f : 3.5f) * (h.Has(Gift.Wide) ? 1.25f : 1);
         if (rebound)
         {
             // The fist meets the bell now, even when the wave will miss.
             SlowMotion.Reset();
-            Fx(Effect.Rebound, h.Impact, 1, .29f, 0xffda83);
+            Fx(Effect.Rebound, h.Impact, radius, .29f, 0xffda83, end: h.Locked);
         }
-        float radius = (big ? 7f : 3.5f) * (h.Has(Gift.Wide) ? 1.25f : 1);
-        var kind = big ? WaveKind.Ultimate : h.ReturnHit ? WaveKind.Counter : WaveKind.Punch;
-        pulses.Add(new(h.Impact, radius, 0, big ? .45f : .14f, big ? 312 : 120, kind, rebound));
-        if (!big && h.Has(Gift.Echo)) pulses.Add(new(h.Impact, radius, .45f, .14f, 60, WaveKind.Echo));
-        Fx(Effect.Bell, h.Impact, big ? 2 : 1, .5f, 0xffdc68);
-        SoundAt(big ? Sound.Toll : rebound ? Sound.Rebound : Sound.Ding);
-        if (big) Fx(Effect.Text, h.Pos, 1, 1, 0xffdc68, "万鬼归寂");
-        Shake?.Invoke(big ? .25f : rebound ? .2f : .12f);
+        var kind = big ? WaveKind.Ultimate : rebound ? WaveKind.Counter : WaveKind.Punch;
+        float travel = big ? TollTravel : rebound ? CounterImpact.Travel : PunchTravel;
+        pulses.Add(new(h.Impact, radius, 0, travel, big ? 312 : 120, kind) { StrikeId = rebound ? 0 : h.StrikeId });
+        if (!big && h.Has(Gift.Echo)) pulses.Add(new(h.Impact, radius, .45f, PunchTravel, 60, WaveKind.Echo));
+        SoundAt(big ? Sound.GreatBell : rebound ? Sound.Rebound : Sound.Ding);
+        if (!rebound)
+        {
+            Fx(big ? Effect.Toll : Effect.Resonance, h.Impact, radius, travel + (big ? .43f : .25f), 0xffca57, end: h.Locked);
+            Impulse?.Invoke(h.Locked * (big ? .225f : .102f));
+        }
     }
+    public const float PunchTravel = .14f, TollTravel = .45f;
     void TickPulses(float dt)
     {
         var h = Player;
@@ -50,35 +56,52 @@ sealed partial class Battle
             {
                 w.Started = true;
                 int color = w.Type == WaveKind.Magnet ? 0x64ecff : w.Type == WaveKind.Echo ? 0xff9551 : 0xffd05e;
-                Fx(Effect.Ring, w.Center, w.Radius, w.Travel + .27f, color);
+                if (!direct) Fx(Effect.Ring, w.Center, w.Radius, w.Travel + .27f, color);
             }
             float reach = w.Travel <= 0 ? w.Radius : w.Radius * Math.Min(1, w.Age / w.Travel);
             foreach (var e in Foes)
             {
-                if (!e.Alive || w.Hit.Contains(e.Id) || e.Pos.DistanceTo(w.Center) > reach + e.Radius * .32f) continue;
+                if (!e.Alive || w.Hit.Contains(e.Id) || !w.Reaches(e, reach)) continue;
                 if (direct && w.Hit.Count == 0)
                 {
                     if (!big && !counter) h.GiveEnergy();
                     if (counter && h.Has(Gift.Cure)) h.Life = Math.Min(900, h.Life + 30);
-                    if (!w.Rebound) Freeze(big ? .087f : .052f, big ? .28f : .14f);
+                    if (!counter)
+                    {
+                        Freeze(big ? .087f : .052f, big ? .194f : .098f);
+                        if (big) SoundAt(Sound.Avalanche);
+                        else if (e.Mark <= 0) SoundAt(Sound.PulseHit);
+                    }
                 }
                 w.Hit.Add(e.Id);
                 bool gold = direct && e.Mark > 0;
                 if (gold) { e.Mark = 0; w.Count++; }
+                if (gold && !counter && h.Arts[Art.Soul] > 0)
+                    (w.Souls ??= new(h.Arts[Art.Soul])).Enqueue(e);
                 int damage = w.Power * (gold ? 2 : 1);
+                var direction = Dir(e.Pos - w.Center, h.Face);
                 if (counter)
                 {
-                    if (w.Rebound && e.Tough) e.Recoil = .3f;
                     if (h.Has(Gift.Counter)) damage += 160;
-                    if (h.Has(Gift.Crush) && e.Kind == Role.Elite) damage += 100;
-                    Break(e, h.Has(Gift.Crush) ? 35 : 20);
+                    if (h.Has(Gift.Crush) && e.Elite) damage += 100;
+                    bool broken = Break(e, h.Has(Gift.Crush) ? 35 : 20, counter: true);
+                    ReactToCounter(w, e, direction, gold, broken);
                 }
-                Deal(e, damage, Dir(e.Pos - w.Center, h.Face) * (big ? 26 : direct ? 13 : 1), direct, gold || counter);
+                float launch = 0;
+                if (direct && !counter)
+                {
+                    launch = big ? 1.72f : gold ? 1.17f : .89f;
+                    if (gold && w.Count == 1) SoundAt(Sound.MarkBurst);
+                    Fx(gold ? Effect.Detonate : Effect.Burst, e.Pos, launch, gold ? .38f : .27f, 0xffae31, end: direction);
+                }
+                Deal(e, damage, direction * (big ? 26 : direct ? 13 : 1), direct, gold || counter, counter, launch, w.StrikeId);
                 if (w.Type == WaveKind.Echo && h.Has(Gift.Return)) e.Mark = 4;
             }
+            if (counter) ResolveCounter(w);
             if (w.Age >= w.Travel)
             {
                 if (big && w.Count >= 4 && h.Has(Gift.Choir)) h.CoolQ = 0;
+                if (w.Souls != null) StartSong(w.Souls);
                 pulses.RemoveAt(i);
             }
         }

@@ -7,6 +7,7 @@ public partial class Main
 {
     bool checkingGuard, counterMovie, pausedDuringCounter;
     int guardFrames, counterFrame;
+    DuelDrill testDrill;
     float pausedWindow, pausedEnemy;
 
     void CheckCounter()
@@ -14,6 +15,7 @@ public partial class Main
         var boss = Fight.Boss;
         var hero = Fight.Player;
         var clock = Fight.SlowMotion;
+        if (Fight.Drill != testDrill) throw new Exception("Duel preset did not switch");
         if (boss != null && Fight.ParryCue(boss))
         {
             guardFrames++;
@@ -27,20 +29,28 @@ public partial class Main
             }
         }
         if (hero.Life != 900) throw new Exception("Late tap missed");
-        if (hero.Guard.Result == GuardResult.Perfect && Fight.Stop <= 0)
+        if (hero.Guard.Result == GuardResult.Perfect && (counterFrame > 0 || Fight.Stop <= 0))
         {
-            if (counterFrame <= 42 && clock.Rate != CounterTime.SlowRate)
+            bool broken = testDrill == DuelDrill.Break, marked = testDrill == DuelDrill.Marked;
+            int before = broken ? 20 : 70;
+            int damage = broken ? 150 : marked ? 240 : 120;
+            string name = broken ? "break" : marked ? "gold" : "normal";
+            if (counterFrame < 40 && clock.Rate != CounterTime.SlowRate)
                 throw new Exception("Slow motion released before the bell");
-            if (counterFrame > 42 && clock.Active) throw new Exception("Slow motion persisted after contact");
+            if (counterFrame >= 40 && clock.Active) throw new Exception("Slow motion persisted after contact");
+            if (counterFrame < 42 && (boss.Life != boss.Health || boss.Stance != before || (boss.Mark > 0) != marked))
+                throw new Exception("Early hit or wrong pre-hit state");
+            bool stopped = counterFrame >= 42 && counterFrame < (broken ? 47 : 46);
+            if ((Fight.Stop > 0) != stopped) throw new Exception($"Unexpected hit stop at frame {counterFrame}");
             switch (counterFrame)
             {
                 case 0:
-                    if (guardFrames != 15 || hero.Counter <= 0 || boss.Stance != 70)
+                    if (guardFrames != 15 || hero.Counter <= 0)
                         throw new Exception("Unexpected guard timing or reward");
                     TourShot("guard-success");
                     GD.Print("GUARD PASS 15 cue ticks / F at red +50 ms / full HP / E ready");
                     break;
-                case 12 when !counterMovie:
+                case 12 when !counterMovie && testDrill == DuelDrill.Standard:
                     if (!pausedDuringCounter)
                     {
                         pausedDuringCounter = true;
@@ -57,20 +67,44 @@ public partial class Main
                     TourShot("counter-slow");
                     break;
                 case 30: Send(Key.E); break;
-                case 38: TourShot("counter-wind"); break;
-                case 43:
+                case 36: TourShot("counter-wind"); break;
+                case 40:
                     if (hero.Action != Move.Punch || !hero.ReturnHit || !hero.Connected ||
-                        Math.Abs(hero.Age - Fighter.PunchTime) > .0001f)
+                        Math.Abs(hero.Age - .15f) > .0001f)
                         throw new Exception("Incorrect E contact frame");
+                    TourShot("counter-bell");
                     break;
-                case 45: TourShot("counter-bell"); break;
-                case 54: TourShot("counter-hit"); break;
-                case 78:
-                    if (boss.Stance != 50 || boss.Life != boss.Health - 120 || View.Focus > 0)
+                case 42:
+                    if (boss.Stance != before - 20 || boss.Life != boss.Health - damage || boss.Mark != 0 ||
+                        boss.RecoilTier != (broken ? CounterTier.Break : marked ? CounterTier.Marked : CounterTier.Normal))
+                        throw new Exception("Unexpected damage, mark, stance or counter tier");
+                    TourShot("impact-" + name);
+                    break;
+                case 48: TourShot("recoil-" + name); break;
+                case 54: TourShot("after-" + name); break;
+                case 65 when broken:
+                    if (!boss.CounterBroken || CounterPose.Reaction(boss).Kneel < .99f)
+                        throw new Exception("Sword failed to ground");
+                    TourShot("king-sword");
+                    break;
+                case 72 when broken: TourShot("king-down"); break;
+                case 86 when !broken:
+                case 110 when broken:
+                    if (boss.Stance != before - 20 || boss.Life != boss.Health - damage || View.Focus > 0)
                         throw new Exception("Counter did not hit or camera did not reset");
-                    GD.Print("COUNTER PASS F / world 20% / E at 500ms / 200ms punch / world 100% / stance 50");
+                    GD.Print($"COUNTER PASS {name} / 20% / E at 500ms / 150ms punch / 100% / +2 ticks / HP -{damage} / stance {boss.Stance}");
+                    if (!broken)
+                    {
+                        testDrill = marked ? DuelDrill.Break : DuelDrill.Marked;
+                        guardFrames = counterFrame = 0;
+                        Send(marked ? Key.Key3 : Key.Key2);
+                        return;
+                    }
                     checkingGuard = false;
-                    if (counterMovie) { Shutdown(); return; }
+                    if (counterMovie) { tourEnabled = false; Shutdown(); return; }
+                    Send(Key.Key1);
+                    if (Fight.Drill != DuelDrill.Standard || Fight.Player.Gifts.Count > 0 || Fight.SlowMotion.Active ||
+                        Fight.Player.Counter > 0 || Fight.Stop > 0) throw new Exception("Duel restart leaked state");
                     Send(Key.Escape);
                     Select(Choice.Leave);
                     Select(Choice.Confirm);

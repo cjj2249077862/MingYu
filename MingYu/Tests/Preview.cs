@@ -7,6 +7,48 @@ public partial class Main
     string previewPath;
     void SetupPreview(string[] args)
     {
+        if (args.Contains("--qa-load"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            pressure = new(this, args.Contains("--quick"));
+            return;
+        }
+        if (args.Contains("--qa-market"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            if (args[^1] != "--qa-market") previewPath = args[^1];
+            marketMovie = true;
+            return;
+        }
+        if (args.Contains("--qa-night"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            if (args[^1] != "--qa-night") previewPath = args[^1];
+            nightMovie = true;
+            return;
+        }
+        if (args.Contains("--qa-fields"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            if (args[^1] != "--qa-fields") previewPath = args[^1];
+            fieldMovie = true;
+            return;
+        }
+        if (args.Contains("--qa-arts"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            if (args[^1] != "--qa-arts") previewPath = args[^1];
+            artMovie = true;
+            Send(Key.V);
+            return;
+        }
+        if (args.Contains("--qa-combat"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            if (args[^1] != "--qa-combat") previewPath = args[^1];
+            combatMovie = true;
+            return;
+        }
         if (args.Contains("--qa-tour") || args.Contains("--qa-counter"))
         {
             RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);

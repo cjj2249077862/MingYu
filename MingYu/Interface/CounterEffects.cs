@@ -7,6 +7,7 @@ partial class Hud
     // the enemy telegraphs, the player's controls or the HUD.
     void CounterLight()
     {
+        if (H is { Action: Move.Punch, ReturnHit: true, Connected: false }) DrawIn();
         float focus = View.Focus;
         if (focus <= .001f) return;
         Vector2 center = P(H.Pos, 1);
@@ -51,17 +52,45 @@ partial class Hud
         }
     }
 
-    void BellBurst(Notice n, float k, float fade)
+    void DrawIn()
     {
-        var at = P(n.At, 1.22f);
-        float flash = fade * fade * fade;
-        for (int j = 0; j < 15; j++)
+        float k = Clamp(H.Age / CounterImpact.Contact);
+        var at = View.FistPixel;
+        for (int j = 0; j < 17; j++)
         {
-            var v = Vector2.FromAngle(Tau * j / 15) * (90 + 37 * (j % 4));
-            DrawLine(at + v * k, at + v * (.72f + .28f * k), C(n.Tint, flash), j % 3 == 0 ? 5 : 2, true);
+            float u = Clamp(k * 1.23f - .06f * (j % 5));
+            var ray = Vector2.FromAngle(j * 2.4f + .45f * u);
+            var head = at + ray * (6 + (88 + j % 4 * 16) * (1 - u) * (1 - u));
+            var tail = head + ray.Rotated(-.34f) * (26 * (1 - u));
+            DrawLine(head, tail, C(0xffc548, Sin(PI * u) * .8f), 2, true);
+            Diamond(head.X, head.Y, 3.5f * Sin(PI * u), 0xffed99, .95f);
         }
-        for (int i = 1; i <= 7; i++) Dot(at.X, at.Y, 15 * i, 0xffdf76, flash * .12f);
-        DrawLine(at - Vector2.Right * 200, at + Vector2.Right * 200, C(Cream, flash), 4.5f, true);
-        Ellipse(n.At, 1.2f + 3.2f * (1 - fade * fade), n.Tint, fade, 6 * fade, height: .12f);
+        for (int i = 1; i <= 5; i++) Dot(at.X, at.Y, 7 * i, 0xffac26, k * .105f);
+        Dot(at.X, at.Y, 3 + 6 * k, 0xfff9cb, k);
+    }
+
+    void BellBurst(Notice n, float age, float fade)
+    {
+        var at = P(n.At, 1.25f);
+        float flash = Clamp(1 - age / .084f);
+        float ramp = Clamp(age / CounterImpact.Travel);
+        float r = Max(.02f, n.Radius * ramp);
+        float aim = n.To.Angle();
+        // Keep the full damage boundary readable, with the bright leading
+        // edge generally facing the impact. Only the enemy gets the big flare.
+        Ellipse(n.At, r, 0xffb245, .75f * fade, 2.5f);
+        Ellipse(n.At, r * .94f, 0xffae3e, .27f * fade, 15 * fade);
+        Ellipse(n.At, r, 0xfff6ce, fade, 4.5f * fade, aim - 1.16f, aim + 1.16f, .18f);
+        Ellipse(n.At, r * .86f, n.Tint, .64f * fade, 2 * fade, aim - .96f, aim + .96f, .38f);
+        if (flash <= 0) return;
+        for (int j = -4; j <= 4; j++)
+        {
+            var dir = Vector2.FromAngle(aim + j * .15f);
+            var tip = P(n.At + dir * r, 1.25f + ramp * (.4f + .12f * j));
+            Ray(at.Lerp(tip, .24f + .07f * Abs(j)), tip, 4, 0xffe89e, flash);
+        }
+        for (int i = 1; i <= 6; i++) Dot(at.X, at.Y, 11 * i, 0xffdf76, flash * .11f);
+        Ray(at, at + Vector2.Right * 86, 4, Cream, flash);
+        Ray(at, at - Vector2.Right * 86, 4, Cream, flash);
     }
 }

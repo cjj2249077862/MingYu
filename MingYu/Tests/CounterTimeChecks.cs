@@ -74,14 +74,14 @@ static class CounterTimeChecks
         b.Audio = s => { if (s == Sound.Rebound) { strikes++; rateAtContact = b.SlowMotion.Rate; } };
         float rate = b.SlowMotion.Rate;
         b.Step(Dt, new(Vector2.Zero, miss ? -Aim : Aim, E: true));
-        Advance(b, 11);
+        Advance(b, 8);
         bool pre = b.Player.ReturnHit && !b.Player.Connected && strikes == 0 && Near(b.SlowMotion.Rate, rate);
         b.Step(Dt, Idle);
-        bool cut = b.Player.Connected && Near(b.Player.Age, .2f) && b.SlowMotion.Rate == 1 && rateAtContact == 1;
+        bool cut = b.Player.Connected && Near(b.Player.Age, .15f) && b.SlowMotion.Rate == 1 && rateAtContact == 1;
         Advance(b, 15);
         expect(pre && cut && strikes == 1 && b.Stop == 0 && b.Player.Energy == 1 &&
             b.Boss.Stance == (miss ? 70 : 50) && b.Boss.Life == b.Boss.Health - (miss ? 0 : 120),
-            $"E at tick {wait}, miss={miss}: normal 200ms punch, speed restored on bell contact");
+            $"E at tick {wait}, miss={miss}: 150ms counter, speed restored on bell contact");
     }
 
     static void CheckFollow(Action<bool, string> expect)
@@ -91,8 +91,9 @@ static class CounterTimeChecks
         AfterStop(b);
         Advance(b, 24);
         b.Step(Dt, Idle with { E = true });
-        Advance(b, 12);
+        Advance(b, 9);
         bool released = !b.SlowMotion.Active && b.Player.Connected;
+        AfterStop(b);
         int cues = 0;
         for (int i = 0; i < 90 && b.Stop <= 0; i++)
         {
