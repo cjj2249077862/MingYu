@@ -11,7 +11,7 @@
 | 最新 Windows x64 试玩包 | `output/playtest/MingYu-0.4.2-Win64.zip`，89,318,120 字节，12 月 19 日 16:04 生成 |
 | 包内自动验证 | 已有隔离验证日志显示 393 项通过、0 项失败，五条无 F 八房路线均通关。检查、标题、流程、战斗、流派、鬼市、地图、破坏物八组均通过 |
 | 待真人复测 | 0.4.3 街角转向、贴墙绕行、侧翼预警、最后一击到选门的距离与密集战帧率。0.4.2 包的反馈单独记录。见[0.4 验收单](docs/鸣狱/版本规划/0.4-天王觉醒.md) |
-| 源码追溯 | 本机 0.4.3 工程快照 379 个文件，0.4.2 发布快照 378 个文件。均按下方清单核对，暂无这两个版本对应的提交和标签 |
+| 源码追溯 | 本机 0.4.3 对应提交 `8baa149` 与标签 `v0.4.3`，工程快照 379 个文件与提交逐个 SHA-256 一致；0.4.2 发布快照 378 个文件，暂无对应提交和标签 |
 | 下一阶段 | [v0.5.0 · 万法归钟](docs/鸣狱/版本规划/0.5-万法归钟.md)，规划已确认，首批目标为钟印分类和首房奖励 |
 
 ## 收到试玩反馈时先核对
@@ -30,6 +30,7 @@
 | 项目 | 值 |
 | --- | --- |
 | 0.4.3 本机工程清单 | `output/runtime-check/map43-local/snapshot.sha256`，清单 SHA-256 为 `CB5F40CCC0F823F448566D90AA870DA0BA1B709D606C1EC9880405DEF4CF454F` |
+| Git 追溯 | `main` 提交 `8baa1499016d562f7e07b5d02cf1b8f9c2cfce9d`（`v0.4.3` 附注标签）已推送至 `origin` |
 | 0.4.3 验证记录 | `output/runtime-check/map43-build-final.log`、`map43-x18.log`、`map43-tourFinal/stdout.log`、`map43-streetsFinal/stdout.log`、`launcher.log` |
 | 0.4.2 ZIP SHA-256 | `44FC2A37BEF2F7EC0F15DCD0DB333D8C273C48143DCD17C517A951CE61F7D667` |
 | 0.4.2 源码清单 | `output/runtime-check/release-cache/release-042-1605/snapshot.sha256` |
