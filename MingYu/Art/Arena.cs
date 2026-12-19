@@ -44,7 +44,7 @@ internal sealed partial class Arena
                 m.Box(x, -.067f, z, 1.572f, .13f, 1.002f, stone, 0, v);
                 if (rng.Next(8) == 0) m.Box(x + .33f, .001f, z - .3f, .44f, .001f, .014f, temple ? 0x2d3e59 : 0x465f66, F(-.45f, .45f));
             }
-        int stripe = temple ? 0x8b7663 : 0x435d64;
+        int stripe = temple ? 0x49536a : 0x435d64;
         m.Band(0, .007f, 0, 3.83f, .09f, stripe);
         m.Band(0, .008f, 0, 4.09f, .025f, stripe);
         m.Band(0, .006f, 0, 1.63f, .05f, stripe);

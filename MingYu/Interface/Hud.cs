@@ -161,7 +161,7 @@ partial class Hud : Node2D
             3 when B.Crowd && B.Formation is CrowdDrill.Waves or CrowdDrill.Compact =>
                 "1  连击    2  引爆    3  清场      4  旧场    T  桥头",
             3 when B.Crowd => "1  连击重砸      2  金纹引爆      3  万鬼归寂      T  四波围攻",
-            3 => "四格回响后按 R 吸拢再震飞  ·  躲开带斜纹的符阵",
+            3 => "四格回响后按 R 吸拢再震飞  ·  躲开裂纹符阵",
             4 => "金纹持续四秒  ·  完美格挡可接 E 反击",
             _ => DuelHint()
         };

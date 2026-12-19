@@ -243,8 +243,34 @@ static class ComboCueChecks
             "linked cue live awakened king: Rain stays unmarked and silent; real Triple advances 1/3 -> handoff 2/3 -> 3/3 with two follow-up sounds, clears after Verdict");
     }
 
+    static void WarningBounds(Action<bool, string> expect)
+    {
+        var e = new Mob(Role.King, Vector2.Zero, 1) { Attack = Strike.Cleave, Intent = Intent.Wind,
+            Duration = 1, Clock = 1, AttackDist = 5.53f, Angle = 1.07f, Aim = Vector2.Right };
+        expect(AttackWarnings.Active(e) && AttackWarnings.Charge(e) == 0 &&
+            e.Covers(new(5.60f,0)) && !e.Covers(new(5.62f,0)) &&
+            e.Covers(Vector2.FromAngle(1.10f)) && !e.Covers(Vector2.FromAngle(1.12f)),
+            "cinnabar: sweep includes contact margins on radius and both sides");
+        e.Clock = 0;
+        float windEnd = AttackWarnings.Charge(e);
+        e.Intent = Intent.Strike; e.Clock = GuardState.Travel;
+        bool continuous = AttackWarnings.Active(e) && windEnd == AttackWarnings.Charge(e);
+        e.Intent = Intent.Broken;
+        expect(continuous && !AttackWarnings.Active(e), "cinnabar: no restart on travel, clears on break");
+        e.Intent = Intent.Wind; e.Attack = Strike.Thrust;
+        bool lance = e.Covers(new(5.62f,.57f)) && !e.Covers(new(5.64f,0)) && !e.Covers(new(1,.59f));
+        e.Attack = Strike.Rush;
+        expect(lance && e.Covers(new(1,.71f)) && !e.Covers(new(1,.73f)) && !e.Covers(new(-.01f,0)),
+            "cinnabar: distinct lance and rush half-widths, captured origin and tip");
+        e.Attack = Strike.Quake; e.Mind = new(); e.Clock = .1f;
+        bool disk = AttackWarnings.Active(e) && e.Covers(Vector2.Left * 5.6f) && !new Battle().ParryCue(e);
+        e.Attack = Strike.Rain;
+        expect(disk && !AttackWarnings.Active(e), "cinnabar: quake all around, rain only at independent landings");
+    }
+
     public static void Run(Action<bool, string> expect)
     {
+        WarningBounds(expect);
         PureStates(expect);
         LiveElite(expect);
         LiveKing(expect);

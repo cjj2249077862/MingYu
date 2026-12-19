@@ -13,6 +13,18 @@ public partial class Main
             GetWindow().Borderless = true;
             GetWindow().Size = new Vector2I(1920,1080);
         }
+        if (args.Contains("--qa-warnings"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            previewPath = args[^1];
+            warningFrame = 0;
+            // This visual capture quits in the middle of the second swing.
+            // Do not start audio streams that cannot drain before teardown.
+            Sounds.Muted = true;
+            Send(Key.T);
+            Send(Key.Key2);
+            return;
+        }
         if (args.Contains("--qa-king-rush"))
         {
             RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
@@ -115,6 +127,7 @@ public partial class Main
     }
     void CapturePreview()
     {
+        if (warningFrame >= 0) { WarningPreview(); return; }
         if (preview < 0) return;
         preview++;
         if (preview < 6 || preview % 6 != 0) return;

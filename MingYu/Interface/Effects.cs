@@ -106,9 +106,6 @@ partial class Hud
     }
     void Telegraphs()
     {
-        int warnings = 0;
-        foreach (var e in B.Foes) if (e.Intent is Intent.Wind or Intent.Strike) warnings++;
-        float fill = warnings >= 3 ? .56f : warnings == 2 ? .74f : 1;
         foreach (var spawn in B.Doors)
         {
             Ellipse(spawn.point, .55f, 0xffb642, .9f, 3);
@@ -117,77 +114,13 @@ partial class Hud
         foreach (var e in B.Foes)
         {
             if (e.Lamp) { LampSign(e); continue; }
+            if (AttackWarnings.Active(e)) WeaponWarning(e);
             var q = markers.GetValueOrDefault(e);
             if (ShowsHealthBar(e)) EnemyMeters(e, q);
-            if (e.Mark > 0) { Diamond(q.X, q.Y - 12, 7, Gold); Diamond(q.X, q.Y - 12, 3, Black); }
-            if (e.Intent is not (Intent.Wind or Intent.Strike)) continue;
-            // Golden wheel swords are telegraphed at their own landing marks.
-            if (e.Attack == Strike.Rain && e.Mind != null) continue;
-            bool falling = e.Intent == Intent.Strike;
-            float progress = falling ? 1 : 1 - e.Clock / e.Duration;
-            float a = e.Aim.Angle(), r = e.AttackDist;
-            bool canParry = B.ParryCue(e);
-            int col = canParry ? 0xffdb8e : 0xff4b40;
-            bool verdict = e.Attack == Strike.Verdict && e.Mind != null;
-            float width = (canParry ? 4 : 2) + (verdict ? 1 : 0);
-            bool floor = !e.Guardable;
-            Vector2 origin = e.Place;
-            if (B.Tactics && e.Attack is Strike.Thrust or Strike.Hex)
-                StaffCue(e, progress, canParry);
-            if (e.Attack is Strike.Thrust or Strike.Rush)
+            if (e.Mark > 0)
             {
-                bool rush = e.Attack == Strike.Rush;
-                Vector2 n = e.Aim.Orthogonal() * (rush ? .74f : .58f), v = e.Aim * r;
-                var quad = new Vector2[] { P(origin + n), P(origin + n + v), P(origin - n + v), P(origin - n) };
-                DrawColoredPolygon(quad, falling ? C(Gold, (rush ? .23f : .17f) * fill) : C(0xff3223, (rush ? .3f : .26f) * fill));
-                var outline = new Vector2[] { quad[0], quad[1], quad[2], quad[3], quad[0] };
-                if (strikes.Count > 0) DrawPolyline(outline, C(Black, .83f), width + 3, true);
-                DrawPolyline(outline, C(col), width, true);
-                DrawLine(P(origin), P(origin + v * progress), C(col, .65f), rush ? 5 : 4, true);
-                if (rush)
-                {
-                    Vector2 side = e.Aim.Orthogonal();
-                    for (int i = 1; i <= 3; i++)
-                    {
-                        float u = i / 4f, dash = (1 - progress * 4 + i * .27f) % 1;
-                        Vector2 mark = origin + e.Aim * (r * u) + side * (dash < .5f ? .26f * Sin(T * 12 + i) : 0);
-                        Diamond(P(mark).X, P(mark).Y, 4.5f + 2.5f * (1 - progress), col, .56f * fill);
-                    }
-                }
-                continue;
-            }
-            // A disk has no center vertex on its perimeter. Repeating the start
-            // point or including the center would make the polygon self-touch.
-            Vector2[] wedge = new Vector2[floor ? 44 : 46];
-            if (!floor) wedge[0] = P(origin);
-            for (int i = 0; i < (floor ? 44 : 45); i++)
-                wedge[i + (floor ? 0 : 1)] = P(origin + Vector2.FromAngle(a - e.Angle + e.Angle * 2 * i / 44) * r);
-            DrawColoredPolygon(wedge, falling ? C(Gold, .12f * fill) : C(0xe22432, (.18f + .12f * progress) * fill));
-            if (strikes.Count > 0)
-            {
-                DrawPolyline(wedge, C(Black, .83f), width + 3, true);
-                DrawLine(wedge[^1], wedge[0], C(Black, .83f), width + 3);
-            }
-            DrawPolyline(wedge, C(col, .9f), width, true); DrawLine(wedge[^1], wedge[0], C(col, .85f), width);
-            if (!falling) Ellipse(origin, r * progress, col, .77f, 3, a - e.Angle, a + e.Angle);
-            if (verdict)
-            {
-                Ellipse(origin, r * (.94f - .035f * progress), 0xffb43c, .62f * fill, 2, a - e.Angle * .82f, a + e.Angle * .82f, .015f);
-                for (int i = -2; i <= 2; i++)
-                {
-                    Vector2 mark = origin + Vector2.FromAngle(a + e.Angle * .61f * i) * (r * .78f);
-                    Diamond(P(mark).X, P(mark).Y, i == 0 ? 5.5f : 3.5f, Gold, .72f * fill);
-                }
-            }
-            if (floor)
-            {
-                for (float k = -.85f; k <= .86f; k += .18f)
-                {
-                    var offset = new Vector2(k * r, 0).Rotated(.64f);
-                    var stroke = new Vector2(0, Sqrt(1 - k * k) * r).Rotated(.64f);
-                    DrawLine(P(origin + offset + stroke), P(origin + offset - stroke), C(col, .4f), 2);
-                }
-                var loc = P(origin); Label("闪避", loc.X, loc.Y + 34, 19, Cream, 1);
+                float x = q.X + (EnemyAttackChain.Read(e).Active ? HealthBarWidth(e) * .43f : 0);
+                Diamond(x, q.Y - 12, 7, Gold); Diamond(x, q.Y - 12, 3, Black);
             }
         }
         if (B.Training || B.Foes.Count > 8) Ellipse(H.Pos, .72f, Jade, .5f, 1.65f);

@@ -51,8 +51,7 @@ partial class Hud
             var chain = EnemyAttackChain.Read(enemy);
             if (chain.Active)
             {
-                // Keep damage text above the linked-attack plate, not just
-                // above the health bar it sits over.
+                // Leave room for all the floating blades above the bar.
                 gap = Max(gap, ChainBadgeGap + ChainBadgeHeight(chain) + 20);
                 reach = Max(reach, ChainBadgeWidth(chain) * .5f + 30);
             }

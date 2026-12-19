@@ -10,21 +10,21 @@ partial class Hud
         var point = P(H.Pos);
         float x = MathF.Round(point.X);
         float y = MathF.Round(point.Y + (point.Y < (B.Duel ? 710 : 639) ? 61 : -135));
-        const float w = 116;
-        Box(x - w / 2, y - 22, w, 44, Black, .95f);
-        Frame(x - w / 2, y - 22, w, 44, Gold, 1, 2);
-        Box(x - 49, y - 15, 30, 30, Gold);
-        Label("F", x - 34, y, 21, Black, 1, shadow: false);
-        Label("接刀", x + 15, y - 1, 23, Cream, 1);
-        Box(x - w / 2, y + 20, w * Clamp(boss.TimeToHit / B.SlowMotion.WorldAhead(GuardState.Window)), 4, Cream);
+        float remaining = Clamp(boss.TimeToHit / B.SlowMotion.WorldAhead(GuardState.Window));
+        Halo(new(x,y), 26, Black, .94f);
+        Diamond(x, y, 18, Black);
+        Diamond(x, y, 16, Gold);
+        Diamond(x, y, 13, Ink);
+        Label("F", x, y, 17, Cream, 1, shadow: false);
+        Line(x - 20 * remaining, y + 19, x + 20 * remaining, y + 19, Gold, 2);
     }
 
     string DuelHint()
     {
-        const string guide = "金边亮起点按 F 接刀  ·  斜纹圆阵用 Shift 闪出";
+        const string guide = "金边亮起点按 F 接刀  ·  裂纹阵和落剑用 Shift 闪出";
         if (!B.Training) return guide;
         if (B.Boss is { Intent: Intent.Wind, Guardable: false })
-            return "斜纹圆阵无法格挡  ·  用 Shift 闪出";
+            return "裂纹阵和落剑无法格挡  ·  用 Shift 闪出";
         if (H.Guard.ResultAge > 1.65f) return "鼠标指向天王  ·  金边亮起时点按 F 接刀";
         return H.Guard.Result switch
         {

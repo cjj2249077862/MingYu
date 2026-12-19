@@ -4,22 +4,9 @@ using static System.MathF;
 
 partial class Hud
 {
-    void StaffCue(Mob e, float progress, bool parry)
+    void PaperSeal(Mob e, Vector2 p, float progress)
     {
-        if (View.StaffPoint(e) is not Vector2 p) return;
-        if (e.Attack == Strike.Thrust)
-        {
-            float a = Mathf.SmoothStep(.25f, .88f, progress);
-            int tint = parry ? Gold : 0xff6946;
-            Dot(p.X, p.Y, 10 + a * 8, tint, a * .26f);
-            Diamond(p.X, p.Y, 3 + a * 3, Cream, a);
-            if (!parry) return;
-            Line(p.X - 18, p.Y, p.X + 18, p.Y, Gold, 2);
-            Line(p.X, p.Y - 11, p.X, p.Y + 11, Cream, 2);
-            return;
-        }
-        // A paper seal leaves the caster's staff and falls on the locked
-        // location. Hatching stays visible until the normal damage tick.
+        // The paper flies toward the fixed centre of the broken seal.
         var at = P(e.Place, 1.54f * (1 - progress) + .15f);
         float fly = Mathf.SmoothStep(.13f, .94f, progress);
         var paper = p.Lerp(at, fly) + Vector2.Up * (Sin(PI * fly) * 64);

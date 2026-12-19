@@ -51,6 +51,10 @@ public partial class Main
             throw new Exception($"Missing {foe.Kind} weapon at {duelFrame}");
         if (foe.Boss && foe.Intent is Intent.Wind or Intent.Strike)
         {
+            if (previewPath != null && foe.Intent == Intent.Wind && foe.Clock < .42f * foe.Duration)
+                TourShot($"wind-{foe.Attack}-{EnemyAttackChain.Read(foe).Total}");
+            if (previewPath != null && foe.Attack == Strike.Follow && Fight.ParryCue(foe))
+                TourShot($"return-{EnemyAttackChain.Read(foe).Total}");
             highestTip = Math.Min(highestTip,point.Y);
             if (previewPath != null && foe.Attack == Strike.Quake && foe.Clock < .23f)
                 TourShot("duel-King-Quake-raised");

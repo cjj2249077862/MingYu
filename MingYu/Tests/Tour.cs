@@ -157,6 +157,12 @@ public partial class Main
                         Vector2 at = View.Project(foe.Pos, .9f);
                         if (at.X > 250 && at.X < 1350 && at.Y > 170 && at.Y < 745) visibleCrowd++;
                     }
+                    if (visibleCrowd >= 4 && Fight.Foes.Any(e => AttackWarnings.Active(e) && e.Attack == Strike.Thrust))
+                        TourShot("horde-thrust");
+                    if (visibleCrowd >= 4 && Fight.Foes.Any(e => AttackWarnings.Active(e) && e.Attack == Strike.Slash))
+                        TourShot("horde-slash");
+                    if (Fight.Foes.Any(e => AttackWarnings.Active(e) && e.Attack == Strike.Hex))
+                        TourShot("hex");
                     if (visibleCrowd >= 8) TourShot(Fight.JourneyRoom.Kind == ExpeditionRoomKind.Elite ? "horde-elite" : "horde-normal");
                     if (Fight.JourneyRoom.Kind == ExpeditionRoomKind.Boss && Fight.Boss is Mob king)
                     {

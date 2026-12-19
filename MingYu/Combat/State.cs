@@ -56,14 +56,17 @@ sealed class Mob
         Intent.Strike => Clock,
         _ => float.PositiveInfinity
     };
+    // Both the decal and the hit test include the original contact allowances.
+    public bool Linear => Attack is Strike.Thrust or Strike.Rush;
+    public float Reach => AttackDist + (Linear ? .1f : .08f);
+    public float HalfWidth => Attack == Strike.Rush ? .72f : .58f;
+    public float HalfAngle => Angle + .04f;
     public bool Covers(Vector2 point)
     {
         var to = point - Place;
-        if (Attack == Strike.Rush)
-            return to.Dot(Aim) >= 0 && to.Dot(Aim) <= AttackDist + .1f && MathF.Abs(to.Cross(Aim)) < .72f;
-        if (Attack == Strike.Thrust)
-            return to.Dot(Aim) >= 0 && to.Dot(Aim) <= AttackDist + .1f && MathF.Abs(to.Cross(Aim)) < .58f;
-        return to.Length() <= AttackDist + .08f && (!Guardable || MathF.Abs(Aim.AngleTo(to)) < Angle + .04f);
+        if (Linear)
+            return to.Dot(Aim) >= 0 && to.Dot(Aim) <= Reach && MathF.Abs(to.Cross(Aim)) < HalfWidth;
+        return to.Length() <= Reach && (!Guardable || MathF.Abs(Aim.AngleTo(to)) < HalfAngle);
     }
     public Mob(Role role, Vector2 p, int id, bool vanguard = false, float healthScale = 1f)
     {

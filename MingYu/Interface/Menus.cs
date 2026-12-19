@@ -29,7 +29,7 @@ partial class Hud
                 string[] tips ={"WASD   ·   鼠标|移动与瞄准分开。铜钟朝光标方向挥动。","左键   ·   右键|按住左键三连，末击击飞。按住右键蓄力，松开砸地。",
                     "E    震魂拳|普攻挂上四秒金纹。敲钟引爆金纹，打出双倍基础伤害。",
                     "R    万鬼归寂|蓄势吸拢范围轻敌，再震飞并引爆金纹；重敌不受吸力。四格回响释放。",
-                    "F    镇狱|面向敌人，金边亮时点按接刀，成功后按 E。长按可减伤。","Shift / 空格|冲刺闪避。带斜纹的圆形攻击无法格挡，及时离开。",
+                    "F    镇狱|面向敌人，金边亮时点按接刀，成功后按 E。长按可减伤。","Shift / 空格|冲刺闪避。裂纹阵、斜纹圈和落剑无法格挡，及时离开。",
                     "T    围攻修习|按 T 进入桥头，4 换旧场。1 / 2 / 3 重练连击、引爆、清场。",
                     "V    流派试炼|标题页按 V。试炼中按 1 / 2 / 3 换流派，Tab 切换一、三、五阶。",
                     "N    夜行修习|1 灯市、2 戏台、3 长阶。长阶可按 G 击鼓，提前引来下一波。",
@@ -84,7 +84,7 @@ partial class Hud
         Button(Choice.Exit, "退出", 319, 671, 182, 55, false, 19);
         Label(Settings.Stage > 0 ? $"最远  第 {Settings.Stage} / {ExpeditionRun.Floors} 房     ·     最高 {Settings.Combo} 连击     ·     通关 {Settings.Wins}" : "八房分岔     ·     逐门前行     ·     键鼠操作     ·     F11 全屏", 123, 764, 18, Muted);
         if (Settings.Recovered) Label("已备份异常存档，设置已重置", 122, 793, 17, Gold);
-        Label("M I N G   Y U     /     0.4.3", 123, 844, 15, 0x8095a6);
+        Label("M I N G   Y U     /     0.4.4-dev.1", 123, 844, 15, 0x8095a6);
     }
     void Heading(string name, string sub)
     {

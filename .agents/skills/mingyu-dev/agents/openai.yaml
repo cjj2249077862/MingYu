@@ -1,0 +1,4 @@
+interface:
+  display_name: "鸣狱开发与交接"
+  short_description: "核对鸣狱工作区与试玩版本，按模块接手开发、并行分工和验证交接"
+  default_prompt: "使用 $mingyu-dev 核对当前工作区、试玩包和在途改动，给出接手顺序与可并行的文件分工。"
