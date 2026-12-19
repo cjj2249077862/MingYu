@@ -1,20 +1,24 @@
 # Run from PowerShell. Only the staging copy is imported, exported and branded.
 param(
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.4.2',
+    [ValidatePattern('^\d+\.\d+\.\d+(?:-(?:dev|rc)\.\d+)?$')][string]$Version = '0.4.4-dev.2',
     [string]$Editor = 'D:\coder\soft\godot\Godot_v4.7.2_mono_console.exe',
     # Optional frozen source tree, for rebuilding a release while development continues.
-    [string]$Source = ''
+    [string]$Source = '',
+    [switch]$Preflight
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $cache = Join-Path $root 'output/runtime-check/release-cache'
+# Windows file/product metadata is numeric; -dev.N / -rc.N stays in the label,
+# archive name and installed folder name so a test build is never renamed stable.
+$numericVersion = [regex]::Match($Version, '^\d+\.\d+\.\d+').Value
 $source = if ($Source) { (Resolve-Path -LiteralPath $Source).Path } else { Join-Path $root 'MingYu' }
 $project = Join-Path $cache ('job-' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '/project')
 $job = Split-Path -Parent $project
 $publish = Join-Path $root 'output/playtest'
 $zip = Join-Path $publish "MingYu-$Version-Win64.zip"
-if (Test-Path -LiteralPath $zip) { throw "Keep or move the previous package before rebuilding: $zip" }
-if (!(Test-Path -LiteralPath $Editor -PathType Leaf)) { throw "Missing Godot console: $Editor" }
+if (!$Preflight -and (Test-Path -LiteralPath $zip)) { throw "Keep or move the previous package before rebuilding: $zip" }
+if (!$Preflight -and !(Test-Path -LiteralPath $Editor -PathType Leaf)) { throw "Missing Godot console: $Editor" }
 $utf8 = [Text.UTF8Encoding]::new($false)
 $settings = [IO.File]::ReadAllText((Join-Path $source 'project.godot'))
 $title = [regex]::Match($settings, '(?m)^config/name="([^"]+)"').Groups[1].Value
@@ -33,27 +37,22 @@ function Invoke-PlaytestEditor([string]$Name, [string[]]$Options) {
     }
 }
 
+. (Join-Path $PSScriptRoot 'StageInputs.ps1')
+Copy-PlaytestInputs $source $project
+if ($Preflight) {
+    if (!(Select-String -LiteralPath (Join-Path $PSScriptRoot 'Windows.cfg') -SimpleMatch 'include_filter="Content/*.json"' -Quiet)) {
+        throw 'Content tables missing from Windows preset'
+    }
+    return
+}
 & (Join-Path $PSScriptRoot 'Dependencies.ps1') -Cache $cache
-New-Item -ItemType Directory -Path $project,$notices,$publish -Force | Out-Null
+New-Item -ItemType Directory -Path $notices,$publish -Force | Out-Null
 Write-Output "Work directory: $job"
-foreach ($folder in 'Art','Audio','Combat','Interface','Run','Tests') {
-    $target = Join-Path $project $folder
-    New-Item -ItemType Directory -Path $target | Out-Null
-    Get-ChildItem -LiteralPath (Join-Path $source $folder) -File -Filter '*.cs' | Copy-Item -Destination $target
-}
-Copy-Item -LiteralPath (Join-Path $source 'Art/Market') -Destination (Join-Path $project 'Art/Market') -Recurse
-Copy-Item -LiteralPath (Join-Path $source 'Art/Lion') -Destination (Join-Path $project 'Art/Lion') -Recurse
-Copy-Item -LiteralPath (Join-Path $source 'Art/Guardians') -Destination (Join-Path $project 'Art/Guardians') -Recurse
-Copy-Item -LiteralPath (Join-Path $source 'Art/FieldProps') -Destination (Join-Path $project 'Art/FieldProps') -Recurse
-Copy-Item -LiteralPath (Join-Path $source 'Art/FieldStructures') -Destination (Join-Path $project 'Art/FieldStructures') -Recurse
-foreach ($name in 'Main.cs','Main.tscn','MingYu.csproj') {
-    Copy-Item -LiteralPath (Join-Path $source $name) -Destination $project
-}
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Bell.svg') -Destination $project
 $settings = $settings.Replace('[application]', ('[application]' + [Environment]::NewLine +
     'config/icon="res://Bell.svg"' + [Environment]::NewLine + 'config/version="' + $Version + '"'))
 [IO.File]::WriteAllText((Join-Path $project 'project.godot'), $settings, $utf8)
-$preset = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Windows.cfg')).Replace('@VERSION@', $Version)
+$preset = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Windows.cfg')).Replace('@NUMERIC@', $numericVersion).Replace('@VERSION@', $Version)
 [IO.File]::WriteAllText((Join-Path $project 'export_presets.cfg'), $preset, $utf8)
 [xml]$config = [IO.File]::ReadAllText((Join-Path $source 'NuGet.Config'))
 $config.configuration.packageSources.add.SetAttribute('value', (Join-Path (Split-Path -Parent $Editor) 'GodotSharp/Tools/nupkgs'))

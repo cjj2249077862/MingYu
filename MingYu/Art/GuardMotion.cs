@@ -31,8 +31,8 @@ readonly record struct GuardStrike(string Name, int Release, int Contact, int En
         {
             Intent.Wind => wind * Mathf.Clamp(1-foe.Clock / Max(.001f,foe.Duration),0,1),
             Intent.Strike => Mathf.Lerp(Release,Contact,1-foe.Clock/GuardState.Travel),
-            Intent.Impact => Contact + 60*(.16f-(foe.Guardable ? GuardState.Travel : 0)-foe.Clock),
-            _ => Contact + 60*(.16f-(foe.Guardable ? GuardState.Travel : 0)+foe.Recover-foe.Clock)
+            Intent.Impact => Contact + 60*(foe.ImpactDuration-foe.Clock),
+            _ => Contact + 60*(foe.ImpactDuration+foe.Recover-foe.Clock)
         };
         return GuardPose.At(Name,Mathf.Clamp(frame,0,End),foe.Intent == Intent.Wind ? .062f : 0);
     }

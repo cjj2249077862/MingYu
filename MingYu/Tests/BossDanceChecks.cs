@@ -113,6 +113,8 @@ static class BossDanceChecks
     static void Rush(Action<bool, string> expect)
     {
         var (battle, king) = Arena(279, 7f);
+        var marks = new List<AttackMark>();
+        battle.EnemyReleased = (mark, _) => marks.Add(mark);
         var mind = king.Mind;
         king.Clock = 0; mind.Turn = 5; mind.LastPattern = KingPattern.Quake; mind.LastRun = 1;
         for (int i = 0; i < 120 && king.Intent != Intent.Wind; i++)
@@ -126,6 +128,9 @@ static class BossDanceChecks
         bool dived = king.Intent == Intent.Impact && king.Pos.DistanceTo(origin) > 5f &&
             Math.Abs(king.Pos.X - origin.X - king.Mind.RushTravel) < .08f &&
             battle.Player.Life == 770;
+        expect(marks.Count == 1 && marks[0].Place == origin && marks[0].Linear &&
+            marks[0].Reach == king.Reach && marks[0].HalfWidth == .72f,
+            "ink: rush starts at the locked origin and spans the full lane after the king moves");
 
         var (parry, guarded) = Arena(279, 7f);
         var pm = guarded.Mind;
@@ -174,6 +179,9 @@ static class BossDanceChecks
     static void Rain(Action<bool, string> expect)
     {
         var (battle, king) = Arena(279, 2.5f, 4000f);
+        int extraMarks = 0;
+        battle.EnemyReleased = (_, _) => extraMarks++;
+        battle.Effects = n => { if (n.Kind == Effect.Ring) extraMarks++; };
         bool started = false, firstHit = false, unguardable = false;
         var seen = new Dictionary<int, RainSword>();
         var hitLife = new List<int>();
@@ -222,6 +230,7 @@ static class BossDanceChecks
             seen.Values.Count(s => !s.Final && s.Radius < 1.3f && s.Damage == 85) == 5;
         bool allHit = hitLife.SequenceEqual(new[] { 815, 730, 645, 560, 475, 325 });
         bool unblockable = started && unguardable && firstHit && allHit;
+        expect(six && extraMarks == 0, "ink: the six falling swords produce no duplicate rings or caster strike");
         expect(unblockable && six, $"wheel storm: guard cannot stop six tracking swords; stationary hits land for 85x5+150 and 900->325 HP (first={firstLife}, lives={string.Join(',', hitLife)}, started={started}, unguardable={unguardable}, seen={seen.Count})");
 
         var (interrupted, casting) = Arena(279, 2.5f, 4000f);

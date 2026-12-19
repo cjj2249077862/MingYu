@@ -1,6 +1,8 @@
 # Test our zip from its own copy. Both storage and .NET lookup are isolated.
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.4.2')
+param([ValidatePattern('^\d+\.\d+\.\d+(?:-(?:dev|rc)\.\d+)?$')][string]$Version = '0.4.4-dev.2')
 $ErrorActionPreference = 'Stop'
+$numericVersion = [regex]::Match($Version, '^\d+\.\d+\.\d+').Value
+$gameVersion = [version]$numericVersion
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $archive = Join-Path $root "output/playtest/MingYu-$Version-Win64.zip"
 $title = [regex]::Match([IO.File]::ReadAllText((Join-Path $root 'MingYu/project.godot')), '(?m)^config/name="([^"]+)"').Groups[1].Value
@@ -28,7 +30,8 @@ Expand-Archive -LiteralPath $archive -DestinationPath $dest
 $folders = @(Get-ChildItem -LiteralPath $dest -Directory)
 if ($folders.Count -ne 1) { throw 'Expected one game folder' }
 $players = @(Get-ChildItem -LiteralPath $folders[0].FullName -File -Filter '*.exe')
-if ($players.Count -ne 1 -or $players[0].VersionInfo.ProductVersion -ne "$Version.0") {
+if ($players.Count -ne 1 -or $players[0].VersionInfo.ProductVersion -ne "$numericVersion.0" -or
+    $players[0].VersionInfo.FileVersion -ne "$numericVersion.0") {
     throw 'Expected a single Windows game executable for this version'
 }
 $player = $players[0]
@@ -65,16 +68,16 @@ try {
         $before[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
         [Environment]::SetEnvironmentVariable($key,$vars[$key],'Process')
     }
-    $sevenRooms = [version]$Version -ge [version]'0.1.7'
+    $sevenRooms = $gameVersion -ge [version]'0.1.7'
     $lastRoute = if ($sevenRooms) { 7 } else { 3 }
     $checks = @('MINGYU checks failed: 0') + @(0..$lastRoute | ForEach-Object { "ROUTE $_ WIN" })
-    if ([version]$Version -ge [version]'0.3.0') {
+    if ($gameVersion -ge [version]'0.3.0') {
         $checks += @(
             'EXPEDITION Soul seed=18 style=0 WIN', 'EXPEDITION Orbit seed=19 style=0 WIN',
             'EXPEDITION Mountain seed=20 style=0 WIN', 'EXPEDITION Soul seed=23 style=1 WIN',
             'EXPEDITION Orbit seed=29 style=2 WIN')
     }
-    if ([version]$Version -ge [version]'0.4.0') {
+    if ($gameVersion -ge [version]'0.4.0') {
         $checks += @(
             'PASS clear beat: whole-world slow lasts 1.00s plus 0.25s recovery',
             'PASS health curve: real 220 blade restored',
@@ -84,10 +87,10 @@ try {
             'PASS wheel storm: guard cannot stop six tracking swords',
             'PASS linked cue live awakened king:')
     }
-    if ([version]$Version -ge [version]'0.4.0' -and [version]$Version -lt [version]'0.4.2') {
+    if ($gameVersion -ge [version]'0.4.0' -and $gameVersion -lt [version]'0.4.2') {
         $checks += 'PASS staged waves: later forward stations are held'
     }
-    if ([version]$Version -ge [version]'0.4.1') {
+    if ($gameVersion -ge [version]'0.4.1') {
         $checks += @(
             'PASS R wind-up inhales every light enemy within its reach to the bell; pike, elite and outside light stay put; no early damage',
             'PASS R releases once for 312, kills the inhaled light trio, leaves the outside blade and keeps one hit stop plus one release and one impact kick',
@@ -99,16 +102,33 @@ try {
             'PASS linked cue live elite: captain thrust shows 1/2, handoff and follow sweep keep 2/2; one two-tick follow-up sound',
             'PASS linked cue live awakened king: Rain stays unmarked and silent; real Triple advances 1/3 -> handoff 2/3 -> 3/3 with two follow-up sounds, clears after Verdict')
     }
-    if ([version]$Version -ge [version]'0.4.3') {
+    if ($gameVersion -ge [version]'0.4.3') {
         $checks += @(
             'PASS expedition density: normals 20-32, elites 22-30, in 4-6 advancing squads',
             'PASS advancing waves: next pack waits for the hero to advance, then materialises already hostile (no idle-on-screen guard radius)',
             'PASS streets: different entries and side formations for all twenty routes',
             'PASS pace: normal and elite offers cover all ten arenas')
-    } elseif ([version]$Version -ge [version]'0.4.2') {
+    } elseif ($gameVersion -ge [version]'0.4.2') {
         $checks += @(
             'PASS expedition density: normals 20-32, elites 22-30, in thick forward squads',
             'PASS advancing waves: next pack waits for the hero to advance, then materialises already hostile (no idle-on-screen guard radius)')
+    }
+    if ($gameVersion -ge [version]'0.4.4') {
+        $checks += @(
+            'PASS cinnabar: sweep includes contact margins on radius and both sides',
+            'PASS cinnabar: no restart on travel, clears on break',
+            'PASS cinnabar: distinct lance and rush half-widths, captured origin and tip',
+            'PASS cinnabar: quake all around, rain only at independent landings',
+            'PASS ink: no impact during the windup or on the release pose',
+            'PASS ink: thrust keeps the exact warning footprint and starts on the damage tick',
+            'PASS ink: return windup can face away while the first stroke stays in place',
+            'PASS ink: linked stroke retires before its sparks to leave the next warning clear',
+            'PASS ink: parry freezes one backhand at contact without replaying it',
+            'PASS ink: changing rooms hides every mark and clears pending embers',
+            'PASS ink: an interrupted warning never emits a phantom stroke',
+            'PASS ink: sidestepping a hex leaves its undamaging burst at the original seal',
+            'PASS ink: rush starts at the locked origin and spans the full lane after the king moves',
+            'PASS ink: the six falling swords produce no duplicate rings or caster strike')
     }
     Test-PlaytestRun 'checks' @('--headless','--quit-after','5','--','--qa-check') $checks
     $hostLog = [IO.File]::ReadAllText($trace)
@@ -118,7 +138,7 @@ try {
     $window = @('--windowed','--position','-6000,-5000','--resolution','1280x720')
     Test-PlaytestRun 'title' ($window + @('--quit-after','100')) @('Godot Engine','OpenGL')
     $tourChecks = @('CROWD PASS','PRACTICE PASS','GUARD PASS','COUNTER PASS normal','COUNTER PASS gold','COUNTER PASS break','TOUR PASS')
-    if ([version]$Version -ge [version]'0.3.0') {
+    if ($gameVersion -ge [version]'0.3.0') {
         $tourChecks += @('FIELD PASS','NIGHT PASS','NIGHT CAMPAIGN PASS',
             'SCHOOLS PASS branching expedition / one reward per room / seal then school / walk-in elite exit in',
             'LIVE RUN Orbit WIN', 'TOUR PASS title-click / pause / branching doors / single reward x7 / eight rooms / boss win / replay')
@@ -130,19 +150,19 @@ try {
     Test-PlaytestRun 'tour' ($window + @('--quit-after','4800','--','--qa-tour',('"' + $run + '"'))) $tourChecks
     Test-PlaytestRun 'combat' ($window + @('--fixed-fps','60','--quit-after','900','--','--qa-combat',('"' + $run + '"'))) @(
         'TAKE 3 frame=582 hits=14 kills=6 life=900','TAKE 4 frame=736 hits=12 kills=12 life=900','COMBAT TOUR PASS')
-    if ([version]$Version -ge [version]'0.1.5') {
+    if ($gameVersion -ge [version]'0.1.5') {
         $tour = [IO.File]::ReadAllText((Join-Path $run 'tour.log'))
         if (!$tour.Contains('ARTS PASS') -or !$tour.Contains('SCHOOLS PASS')) { throw 'Missing trial or mixed reward checks' }
         Test-PlaytestRun 'arts' ($window + @('--fixed-fps','60','--quit-after','1550','--','--qa-arts',('"' + $run + '"'))) @(
             'CLIP 0 Soul/1','CLIP 1 Soul/5','CLIP 2 Orbit/1','CLIP 3 Orbit/5',
             'CLIP 4 Mountain/1','CLIP 5 Mountain/5','ART TOUR PASS')
     }
-    if ([version]$Version -ge [version]'0.1.8') {
+    if ($gameVersion -ge [version]'0.1.8') {
         Test-PlaytestRun 'market' ($window + @('--fixed-fps','60','--quit-after','2100','--','--qa-market',('"' + $run + '"'))) @(
             'MARKET Crossroads','MARKET LanternRow','MARKET SealedCourt','MARKET Bridgehead','MARKET Causeway',
             'MARKET AgainstFlow','MARKET SpiritMarket','MARKET Playhouse','MARKET Stairway','MARKET TOUR PASS')
     }
-    if ([version]$Version -ge [version]'0.2.0') {
+    if ($gameVersion -ge [version]'0.2.0') {
         $world = Join-Path $run 'world'
         $break = Join-Path $run 'break'
         New-Item -ItemType Directory -Path $world,$break -Force | Out-Null

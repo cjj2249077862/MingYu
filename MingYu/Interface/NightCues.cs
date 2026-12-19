@@ -70,6 +70,8 @@ partial class Hud
         }
     }
 
+    static readonly Vector2 SilkAxis = Vector2.FromAngle(.64f);
+
     void CutZone(Vector2 at, float progress)
     {
         const float radius = PuppetShow.Radius;
@@ -77,10 +79,11 @@ partial class Hud
         Vector2[] disc = new Vector2[40];
         for (int i = 0; i < disc.Length; i++) disc[i] = P(at + Vector2.FromAngle(i * Tau / disc.Length) * radius);
         DrawColoredPolygon(disc, C(0xd12641, .17f + progress * .16f));
-        for (float k = -.84f; k < .86f; k += .21f)
+        for (int i = -4; i <= 4; i++)
         {
-            var off = Vector2.FromAngle(.64f) * (radius * k);
-            var span = Vector2.FromAngle(.64f).Orthogonal() * (radius * Sqrt(1 - k * k));
+            float k = i * .21f;
+            var off = SilkAxis * (radius * k);
+            var span = SilkAxis.Orthogonal() * (radius * Sqrt(1 - k * k));
             DrawLine(P(at + off + span), P(at + off - span), C(tint, .67f), 2, true);
         }
         Ellipse(at, radius, Black, .79f, 7);
@@ -88,8 +91,38 @@ partial class Hud
         Ellipse(at, Max(.02f, radius * progress), 0xffac77, .93f, 3.5f);
     }
 
+    // Sever the same nine threads as the warning, in the same footprint.
+    // Each end recoils towards its own anchor, shedding a single hot fleck.
+    void SnappedThreads(Notice n, float t)
+    {
+        float fade = 1 - t;
+        var along = SilkAxis.Orthogonal();
+        for (int i = -4; i <= 4; i++)
+        {
+            float k = i * .21f;
+            float span = n.Radius * Sqrt(1 - k * k);
+            var center = n.At + SilkAxis * (n.Radius * k);
+            float cut = .22f * Sin(5 * i);
+            float open = 1 - Pow(fade, 2 + .6f * Sin(i));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var loose = center + along * (Mathf.Lerp(cut, side, open) * span);
+                var p = P(loose, .1f + Sin(PI * t) * (.66f + .31f * Cos(i * 7 + side)));
+                var end = P(center + along * (side * span), AttackWarnings.Height);
+                if (p.DistanceSquaredTo(end) < 1) continue;
+                var edge = (end - p).Normalized().Orthogonal() * ((5.5f - 2 * Abs(k)) * fade);
+                DrawColoredPolygon([p + edge, end, p - edge], C(0xef3214, fade * .88f));
+                DrawLine(p, end, C(0xff942b, fade), 3.5f * fade, true);
+                DrawLine(p, p.Lerp(end, .78f), C(0xfff3c0, fade), 1.4f, true);
+                Halo(p, 18 * fade, 0xff5c16, .87f * fade);
+                Diamond(p.X, p.Y, (i % 2 == 0 ? 4 : 2.5f) * fade, Cream, fade);
+            }
+        }
+    }
+
     void NightFlash(Notice n, float k)
     {
+        if (n.Kind == Effect.CutStrings) { SnappedThreads(n, k); return; }
         float f = 1 - k, eased = 1 - f * f * f;
         int tint = n.Tint;
         bool swap = n.Kind == Effect.ThreadStep;

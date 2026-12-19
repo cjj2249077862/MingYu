@@ -8,11 +8,15 @@ uniform float power;
 uniform float density;
 uniform bool parry;
 uniform bool reverse_cut;
+uniform float release_phase = -1.;
 varying vec2 ground;
 
 void vertex() {
     // Local X points along the attack. Padding leaves room for the soft halo.
     ground = VERTEX.xz * (shape == 1 ? vec2(.55, 1.55) : vec2(1.12));
+    if (shape == 0 && release_phase >= 0.) {
+        VERTEX.y += (reverse_cut ? -1. : 1.) * ground.y * (.18+.32*power) * (1.-release_phase);
+    }
 }
 
 const vec3 RED = vec3(1., .185, .095);
@@ -31,6 +35,8 @@ float grain(vec2 p) {
     q += dot(q, q.yzx + 19.19);
     return fract((q.x+q.y)*q.z);
 }
+
+#include "res://Art/StrikeInk.gdshaderinc"
 
 vec4 crescent(vec2 p, vec3 tint, vec3 hot) {
     float r = length(p);
@@ -143,6 +149,7 @@ vec4 seal(vec2 p) {
     float branch=q.y-.49-.16*k;
     float split=abs(fault+.73*branch)+max(0.,abs(branch-.105)-.105);
     float crack=min(abs(fault),split);
+    if (release_phase >= 0.) return burst_ink(r,a,rim,crack,hook,edge,aa);
     float lit=smoothstep(-.04,.12,.14+charge*(.88+.10*k)-r)*active_area*smoothstep(.0,.09,r);
     c=over(c,INK,line_at(crack,.019*(1.-r),aa)*lit);
     c=over(c,RED,(line_at(crack,.007*(1.-r),aa)+.42*exp(-crack*55.))*lit);
@@ -153,9 +160,11 @@ void fragment() {
     vec3 tint=parry ? GOLD : RED;
     vec3 hot=parry ? vec3(1.,.99,.80) : vec3(1.,.55,.27);
     vec4 c;
-    if(shape==0) c=crescent(ground,tint,hot);
+    if(release_phase>=0. && shape==0) c=cut_ink(ground,release_phase);
+    else if(release_phase>=0. && shape==1) c=thrust_ink(ground,release_phase);
+    else if(shape==0) c=crescent(ground,tint,hot);
     else if(shape==1) c=lance(ground,tint,hot);
     else c=seal(ground);
     ALBEDO=c.rgb/max(c.a,.0001);
-    ALPHA=c.a;
+    ALPHA=c.a*(1.-smoothstep(.28,1.,release_phase));
 }

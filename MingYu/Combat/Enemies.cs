@@ -3,8 +3,22 @@ using System;
 using System.Linq;
 using static System.MathF;
 
+// Keep the committed footprint. A combo can already be retargeting its next
+// cut when the last sparks of the first one are still on screen.
+readonly record struct AttackMark(Strike Attack, Role Source, int Owner, Vector2 Place, Vector2 Aim,
+    float Reach, float HalfAngle, float HalfWidth, bool Linked)
+{
+    public AttackMark(Mob e) : this(e.Attack, e.Kind, e.Id, e.Place, e.Aim, e.Reach,
+        e.Guardable ? e.HalfAngle : 0, e.Linear ? e.HalfWidth : 0, e.Next) { }
+
+    public bool Linear => HalfWidth > 0;
+    public bool Floor => HalfAngle == 0 && !Linear;
+}
+
 sealed partial class Battle
 {
+    public Action<AttackMark, double> EnemyReleased;
+
     void Think(Mob e, float dt)
     {
         var h = Player;
@@ -111,20 +125,15 @@ sealed partial class Battle
             // The storm's damage is resolved per falling sword in
             // TickRainSwords. The cast itself never strikes the hero.
             e.Mind.RainActive = false;
-            e.Intent = Intent.Impact; e.Clock = .16f;
+            e.Intent = Intent.Impact; e.Clock = e.ImpactDuration;
             return;
         }
         bool floor = !e.Guardable;
         // Move the damage point into the original strike animation without
         // extending the interval to the next attack.
         e.Intent = Intent.Impact;
-        e.Clock = floor ? .16f : .16f - GuardState.Travel;
-        if (floor) Fx(Effect.Ring, e.Place, e.AttackDist, .37f, 0xff5965);
-        else if (e.Attack == Strike.Rush && e.Mind != null)
-            Fx(Effect.RushSlash, e.Place, e.AttackDist, .32f, 0xffd36d, "", e.Aim);
-        else if (e.Attack == Strike.Verdict && e.Mind != null)
-            Fx(Effect.VerdictSlash, e.Place, e.AttackDist, .36f, 0xffd36d, "", e.Aim);
-        else Fx(Effect.Slash, e.Place, e.AttackDist, .23f, 0xff7754, "", e.Aim);
+        e.Clock = e.ImpactDuration;
+        EnemyReleased?.Invoke(new(e), WorldClock);
         if (e.Tough)
         {
             SoundAt(e.Attack switch { Strike.Rush => Sound.Dash, Strike.Verdict => Sound.Slam, _ => Sound.Stab });

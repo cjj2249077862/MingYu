@@ -18,6 +18,7 @@ sealed class GuardRig
     readonly MeshInstance3D[] skin;
     readonly Transform3D[] previous;
     readonly GuardMotion motion = new();
+    BladeTrace trace;
     readonly RoyalMotion crown;
     readonly PatrolSkin palette;
     readonly int hand, head, weapon;
@@ -69,6 +70,7 @@ sealed class GuardRig
     {
         palette?.Reset();
         motion.Reset();
+        trace?.Clear();
         Weapon.Arm(false);
         crown?.Reset();
         active = null;
@@ -134,10 +136,13 @@ sealed class GuardRig
         Animate(pose,now);
         palette?.Apply(lit);
         crown?.Advance(foe,now,recoil);
+        if (foe.Intent == Intent.Strike) trace ??= new(Root);
+        trace?.Draw(this, foe, now);
     }
 
     public void Fall(Mob foe, double now, float age, Vector2 pos, float height, float scale, float tilt, float roll)
     {
+        trace?.Clear();
         Place(pos,foe.Face,height,scale,tilt,roll);
         Accent(age < .043f && foe.Launch > 0);
         Animate(GuardMotion.Fallen(foe,age),now);

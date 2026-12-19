@@ -220,7 +220,7 @@ sealed partial class Battle
                 sword.Timer -= dt;
                 if (sword.Timer > 0) continue;
                 sword.Timer = 0; sword.Landed = true; sword.Age = 0;
-                Fx(Effect.Ring, sword.Target, sword.Radius * 1.12f, .36f, sword.Final ? 0xffd36d : 0xffbd58);
+                // RoyalStormShock draws the landing from this sword's own age and radius.
                 SoundAt(sword.Final ? Sound.SwordFall : Sound.Drop);
                 Shake?.Invoke(sword.Final ? .2f : .065f);
                 if (owner != null && Player.Life > 0 && Player.Pos.DistanceTo(sword.Target) <= sword.Radius)

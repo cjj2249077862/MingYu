@@ -6,7 +6,7 @@ using System;
 public partial class Main
 {
     bool nightMovie;
-    int nightClip, nightTick;
+    int nightClip, nightTick, cutTick;
     float nightError;
     static readonly string[] NightNames = ["market", "stage", "stairs"];
     static readonly int[] NightLength = [798, 715, 854];
@@ -66,11 +66,20 @@ public partial class Main
             if (b.Play is { Cue: not StageCue.Idle, Progress: > .46f }) Save(b.Play.Cue.ToString());
             if (b.Lamps?.Sources.Count > 0) Save("summon");
             if (b.Lamps?.Broken > 0) Save("burst");
-            if (b.Play?.Cuts > 0) Save("cut-impact");
+            if (b.Play?.Cuts > 0)
+            {
+                if (cutTick == 0) cutTick = nightTick;
+                Save("cut-impact");
+                if (nightTick == cutTick + 7) Save("cut-recoil");
+            }
             if (b.DrumReady) Save("drum");
             if (b.Assault?.Peak >= StairAssault.Limit) Save("crowd");
             if (Page == Screen.Fight) StepGame(1 / 60f, NightInput());
             if (++nightTick < NightLength[nightClip]) return;
+            // The old 798-frame clip can end at the second shrine. Let the
+            // unchanged controller finish the third before entering the stage.
+            if (nightClip == 0 && Page == Screen.Fight && b.Lamps?.Broken < LanternRite.Shrines.Length &&
+                nightTick < 60 * 60) return;
             GD.Print($"NIGHT END {scene} broken={b.Lamps?.Broken} swaps={b.Play?.Swaps} cuts={b.Play?.Cuts} peaks={b.Assault?.Peak} drums={b.Assault?.Beats}");
             if (nightClip == 0 && b.Lamps?.Broken != LanternRite.Shrines.Length ||
                 nightClip == 1 && b.Play is not { Swaps: > 0, Cuts: > 0 } ||

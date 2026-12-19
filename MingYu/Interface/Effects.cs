@@ -39,7 +39,7 @@ partial class Hud
         for (int i = fx.Count - 1; i >= 0; i--)
         {
             var (n, age) = fx[i];
-            float step = n.Kind is Effect.Sparks or Effect.Slash or Effect.Smash or Effect.Ring or Effect.Hit
+            float step = n.Kind is Effect.Sparks or Effect.Smash or Effect.Ring or Effect.Hit
                 or Effect.LampBreak or Effect.ThreadStep or Effect.CutStrings or Effect.DrumBeat
                 ? dt * worldRate : dt;
             if (n.Kind == Effect.CounterHit && B.Stop > 0) step *= .32f;
@@ -115,6 +115,7 @@ partial class Hud
         {
             if (e.Lamp) { LampSign(e); continue; }
             if (AttackWarnings.Active(e)) WeaponWarning(e);
+            else if (e.Alive && e.Intent == Intent.Impact && e.Guardable) WeaponAfterglow(e);
             var q = markers.GetValueOrDefault(e);
             if (ShowsHealthBar(e)) EnemyMeters(e, q);
             if (e.Mark > 0)
@@ -140,58 +141,9 @@ partial class Hud
         Bar(q.X - stance * .5f, stanceY, stance, stanceHeight, e.Stance / 100, 0xf1ae40);
         if (e.Intent == Intent.Broken) Label("破势", q.X + stance * .5f + 8, stanceY + stanceHeight * .5f, 19, Gold, 0, true);
     }
-    void RushSlashFx(Notice n, float age, float fade)
-    {
-        float k = Clamp(age / n.Duration);
-        Vector2 dir = n.To.Normalized(), side = dir.Orthogonal();
-        // RushSlash carries the full hit line: At is the captured windup
-        // origin and Radius is AttackDist, so the blade trail ends exactly
-        // where Covers stops. The King stops two metres short of that tip.
-        Vector2 tail = n.At, tip = n.At + dir * n.Radius;
-        Vector2 body = tip - dir * 2f;
-        float reach = Mathf.SmoothStep(0, 1, Clamp(k / .24f));
-        Vector2 head = tail.Lerp(tip, reach);
-        DrawLine(P(tail, .34f), P(head, .46f), C(0xff7a32, .26f * fade), 30, true);
-        DrawLine(P(tail, .52f), P(head, .56f), C(0xffc954, .62f * fade), 12, true);
-        DrawLine(P(tail, .56f), P(head, .58f), C(0xfff9dc, fade), 3.4f, true);
-        for (int i = -2; i <= 2; i++)
-        {
-            if (i == 0) continue;
-            float off = i * .23f;
-            Vector2 from = tail + side * off + dir * ((1 - reach) * n.Radius * .42f);
-            Vector2 to = tip + side * off;
-            DrawLine(P(from, .44f + Abs(i) * .055f), P(to, .5f + Abs(i) * .05f),
-                C(i > 0 ? 0xffdb88 : 0xffb052, (.5f - .13f * Abs(i)) * fade), 3.2f, true);
-        }
-        Ellipse(body, 1.08f + .54f * k, 0xffc65d, .88f * fade, 7.5f, dir.Angle() - 1.32f, dir.Angle() + 1.3f, .56f);
-        Ellipse(body, .9f + .38f * k, 0xfff4c5, .7f * fade, 2.4f, dir.Angle() - 1.12f, dir.Angle() + 1.1f, .64f);
-    }
-    void VerdictSlashFx(Notice n, float age, float fade)
-    {
-        float k = Clamp(age / n.Duration);
-        float angle = n.To.Angle();
-        float grow = .8f + .2f * Mathf.SmoothStep(0, 1, Clamp(k / .32f));
-        float r = n.Radius * grow;
-        Ellipse(n.At, r, 0xffa13c, fade * fade, 25, angle - 1.08f, angle + 1.08f, .4f);
-        Ellipse(n.At, r * .965f, 0xffe190, fade, 12, angle - 1f, angle + 1f, .56f);
-        Ellipse(n.At, r * .915f, 0xfffbdd, fade, 4f, angle - .91f, angle + .91f, .7f);
-        for (int i = -6; i <= 6; i++)
-        {
-            float a = angle + i * .17f;
-            float d = r * (.38f + .52f * Clamp(k * 1.5f + i * .023f));
-            Vector2 at = P(n.At + Vector2.FromAngle(a) * d, .48f + .22f * k);
-            Diamond(at.X, at.Y, (i % 3 == 0 ? 6.5f : 3.6f) * fade, i % 2 == 0 ? 0xffd36d : 0xffefbd, fade);
-        }
-        for (int i = 0; i < 10; i++)
-        {
-            float a = angle + (i - 4.5f) * .19f;
-            Vector2 from = P(n.At + Vector2.FromAngle(a) * r * (.54f + .06f * (i % 3)), .48f);
-            Vector2 to = P(n.At + Vector2.FromAngle(a) * r * (1.01f + .07f * k), .42f + .19f * k);
-            DrawLine(from, to, C(i % 2 == 0 ? 0xffe8a4 : 0xff9b42, fade * .58f), 2.2f * fade, true);
-        }
-    }
     void Feedback()
     {
+        foreach (var hit in View.Ink.Releases) StrikeSparks(hit);
         foreach (var (n, age) in fx)
         {
             float k = age / n.Duration, f = 1 - k;
@@ -219,12 +171,6 @@ partial class Hud
                         DrawLine(P(pt), P(pt + dir * .24f, Sin(k * PI) * .42f), C(tint, f), 3);
                     }
                     break;
-                case Effect.Slash:
-                    Ellipse(n.At, r, tint, f, 8, n.To.Angle() - 1, n.To.Angle() + 1, .5f); break;
-                case Effect.RushSlash:
-                    RushSlashFx(n, age, f); break;
-                case Effect.VerdictSlash:
-                    VerdictSlashFx(n, age, f); break;
                 case Effect.Bolt:
                     var a = P(n.At, 1); var b = P(n.To, 1); var prev = a;
                     for (int i = 1; i <= 7; i++)

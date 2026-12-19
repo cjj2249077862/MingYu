@@ -12,7 +12,7 @@ sealed class FightView
     readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, KeepAspect = Camera3D.KeepAspectEnum.Width, Size = 27, Near = 11, Far = 48 };
     readonly LionRig hero;
     readonly GuardCast guards;
-    readonly AttackWarnings warnings;
+    public readonly AttackInk Ink;
     readonly BronzeBell bell;
     readonly BellTrail trail;
     SpiritBells spirits;
@@ -42,7 +42,7 @@ sealed class FightView
         leaves = new(root);
         scenery.Show(Battlefield.Dojo);
         guards = new(root);
-        warnings = new(root);
+        Ink = new(root);
         hero = new(root); bell = new(root); trail = new(root);
         GroundHit = new(root);
         root.AddChild(camera); camera.Current = true;
@@ -52,7 +52,7 @@ sealed class FightView
     {
         hero.Reset();
         guards.Clear();
-        warnings.Clear();
+        Ink.Clear();
         journeyGates.Clear();
         camera.Size = FollowCamera.Width;
         drift = new(0, -.48f);
@@ -134,7 +134,7 @@ sealed class FightView
         if (b.Lamps != null) (towers ??= new(root)).Draw(b);
         PosePlayer(b.Player, t, title, title ? WorldTime : b.Time);
         guards.Draw(b,title ? WorldTime : null);
-        if (title) warnings.Clear(); else warnings.Draw(b);
+        if (title) Ink.Clear(); else Ink.Draw(b, guards);
         if (b.Orbit.Count > 0 || b.Mountain.Rank == 5) (spirits ??= new(root)).Draw(b);
         else spirits?.Clear();
     }

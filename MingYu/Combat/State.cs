@@ -5,10 +5,10 @@ using System.Collections.Generic;
 enum Move { Free, Swing, Heavy, Charge, Punch, Ultimate, Dash, Guard }
 enum Intent { Track, Wind, Strike, Impact, Rest, Broken }
 enum Strike { Slash, Thrust, Hex, Cleave, Quake, Follow, Rush, Verdict, Rain }
-enum Effect { Hit, Ring, Smash, Dash, Damage, Text, Bolt, Defend, Slash, Warning, Bell, Sparks, Rebound, CounterHit, SwordFall,
+enum Effect { Hit, Ring, Smash, Dash, Damage, Text, Bolt, Defend, Warning, Bell, Sparks, Rebound, CounterHit, SwordFall,
     SweepHit, Fracture, Resonance, Toll, Detonate, Burst, Embers,
     SoulPath, SoulRing, SoulFall, Choir, OrbitCut, Tide, Quake, Vortex, Descent,
-    LampBreak, ThreadStep, CutStrings, DrumBeat, RushSlash, VerdictSlash }
+    LampBreak, ThreadStep, CutStrings, DrumBeat }
 enum Sound { Air, Hit, Stab, Ding, Toll, Dash, Hurt, Crack, Select, Thunder, Alert, Victory, Lose, Guard, Parry, Rebound,
     ChainPull, BodyBlow, GoldShatter, CrownBreak, SwordFall,
     SwingOut, SwingBack, Cut, Backhand, Drop, Slam, Charging, ChargeReady, Throw, Hammer, HammerFull,
@@ -50,6 +50,7 @@ sealed class Mob
     public bool Light => Kind is Role.Blade or Role.Caster;
     public bool Alive => Life > 0;
     public bool Guardable => Attack is not (Strike.Quake or Strike.Hex or Strike.Rain);
+    public float ImpactDuration => .16f - (Guardable ? GuardState.Travel : 0);
     public float TimeToHit => Intent switch
     {
         Intent.Wind => Clock + (Guardable ? GuardState.Travel : 0),

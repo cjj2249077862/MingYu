@@ -44,7 +44,8 @@ public partial class Main : Node3D
         Title(); SetupPreview(args);
     }
     Battle BuildFight() => new(Prefs.Sandbox ? 279 : null)
-        { Effects = ShowEffect, Audio = Sounds.Trigger, Shake = View.Shake, Impulse = View.OnStrike, CounterLanded = View.OnImpact };
+        { Effects = ShowEffect, Audio = Sounds.Trigger, Shake = View.Shake, Impulse = View.OnStrike,
+            CounterLanded = View.OnImpact, EnemyReleased = View.Ink.Release };
     void ShowEffect(Notice n)
     {
         if (n.Kind == Effect.Fracture) View.GroundHit.Strike(n, Fight.WorldClock);
@@ -266,6 +267,9 @@ public partial class Main : Node3D
         if (worldMovie) { WorldTour(); if (exiting) return; }
         if (breakMovie) { BreakTour(); if (exiting) return; }
         if (duelMovie) { DuelTour(); if (exiting) return; }
+        // Read the fully rendered frame before advancing the next physics tick.
+        if (impactScene >= 0) { ImpactPreview(); if (exiting) return; }
+        if (warningFrame >= 0) { WarningPreview(); if (exiting) return; }
         if (kingRushShow) { KingRushShowcase(); if (exiting) return; return; }
         if (combatMovie) { CombatTour(); if (exiting) return; }
         if (artMovie) { ArtTour(); if (exiting) return; }

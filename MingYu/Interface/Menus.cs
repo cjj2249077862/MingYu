@@ -84,7 +84,7 @@ partial class Hud
         Button(Choice.Exit, "退出", 319, 671, 182, 55, false, 19);
         Label(Settings.Stage > 0 ? $"最远  第 {Settings.Stage} / {ExpeditionRun.Floors} 房     ·     最高 {Settings.Combo} 连击     ·     通关 {Settings.Wins}" : "八房分岔     ·     逐门前行     ·     键鼠操作     ·     F11 全屏", 123, 764, 18, Muted);
         if (Settings.Recovered) Label("已备份异常存档，设置已重置", 122, 793, 17, Gold);
-        Label("M I N G   Y U     /     0.4.4-dev.1", 123, 844, 15, 0x8095a6);
+        Label("M I N G   Y U     /     0.4.4-dev.2", 123, 844, 15, 0x8095a6);
     }
     void Heading(string name, string sub)
     {

@@ -47,6 +47,8 @@ public partial class Main
         {
             int count = Fight.Foes.Count(AttackWarnings.Active);
             TourShot($"pack-{count}-{warningFrame / 18}");
+            foreach (var hit in View.Ink.Releases)
+                if (hit.Phase(Fight.WorldClock) < .24f) TourShot($"overlap-{hit.Mark.Attack}-{count}");
         }
         // Keep the approach identical to the regular duel until the combo
         // is committed. Hold position for the return instead of pressing E.

@@ -13,14 +13,15 @@ public partial class Main
             GetWindow().Borderless = true;
             GetWindow().Size = new Vector2I(1920,1080);
         }
-        if (args.Contains("--qa-warnings"))
+        if (args.Contains("--qa-impacts") || args.Contains("--qa-warnings"))
         {
             RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
             previewPath = args[^1];
+            // Tick reads Prefs.Mute every frame. Keep the isolated visual
+            // tours silent even if they quit in the middle of an attack.
+            Prefs.Mute = Sounds.Muted = true;
+            if (args.Contains("--qa-impacts")) { impactScene = 0; return; }
             warningFrame = 0;
-            // This visual capture quits in the middle of the second swing.
-            // Do not start audio streams that cannot drain before teardown.
-            Sounds.Muted = true;
             Send(Key.T);
             Send(Key.Key2);
             return;
@@ -28,7 +29,12 @@ public partial class Main
         if (args.Contains("--qa-king-rush"))
         {
             RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
-            if (args[^1] != "--qa-king-rush") previewPath = args[^1];
+            if (args[^1] != "--qa-king-rush")
+            {
+                previewPath = args[^1];
+                // The screenshot tour ends on the same frame as the hit.
+                Sounds.Muted = true;
+            }
             kingRushShow = true;
             return;
         }
@@ -127,7 +133,6 @@ public partial class Main
     }
     void CapturePreview()
     {
-        if (warningFrame >= 0) { WarningPreview(); return; }
         if (preview < 0) return;
         preview++;
         if (preview < 6 || preview % 6 != 0) return;

@@ -129,6 +129,7 @@ static class Checks
             PaceChecks.Run(Expect);
             BossHudChecks.Run(Expect);
             ComboCueChecks.Run(Expect);
+            AttackInkChecks.Run(main, Expect);
             BossDanceChecks.Run(Expect);
             Cards();
             ArtRoutes.Run(Expect);

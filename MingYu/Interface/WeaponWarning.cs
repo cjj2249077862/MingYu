@@ -3,10 +3,28 @@ using static System.MathF;
 
 partial class Hud
 {
+    // A close target can hide the whole spear line. Carry the light down
+    // the real blade for its contact pose, without repeating the parry star.
+    void WeaponAfterglow(Mob e)
+    {
+        if (View.StaffPoint(e) is not Vector2 tip || View.HandPoint(e) is not Vector2 grip) return;
+        float fade = e.Clock / e.ImpactDuration;
+        float size = e.Boss ? 24 : e.Elite ? 17 : 13;
+        var start = grip.Lerp(tip, e.Linear ? .66f : .26f);
+        if (tip.DistanceSquaredTo(start) > 4)
+        {
+            DrawLine(start, tip, C(0xff4210, .39f * fade), size * .62f, true);
+            DrawLine(start, tip, C(0xffad39, fade), size * .24f, true);
+            DrawLine(start, tip, C(0xfffada, fade), 1.7f, true);
+        }
+        Halo(tip, size * 1.7f, 0xff4112, .87f * fade);
+        Halo(tip, size * .6f, 0xfff7b0, fade);
+    }
+
     void WeaponWarning(Mob e)
     {
         float p = AttackWarnings.Charge(e);
-        if (e.Attack == Strike.Quake) QuakeStones(e, p);
+        if (e.Attack == Strike.Quake) QuakeStones(e.Place, e.Reach, p);
         if (View.StaffPoint(e) is not Vector2 tip) return;
         if (e.Attack == Strike.Hex)
         {
@@ -96,15 +114,17 @@ partial class Hud
         }
     }
 
-    void QuakeStones(Mob e, float p)
+    void QuakeStones(Vector2 center, float reach, float p, float fall = 0)
     {
         for (int i = 0; i < 9; i++)
         {
-            var point = e.Place + Vector2.FromAngle(i * Tau / 9 + .15f) * (e.Reach * (.62f + .13f * Sin(7 * i)));
+            var point = center + Vector2.FromAngle(i * Tau / 9 + .15f) * (reach * (.62f + .13f * Sin(7 * i) + .19f * fall));
             float lift = Mathf.SmoothStep(.04f + .04f * i, .89f, p);
             if (lift < .1f) continue;
-            var at = P(point, lift * (.74f + .19f * Cos(12 * p + i)));
-            float r = (7 + 4 * Cos(i * 5)) * lift;
+            float height = lift * (.74f + .19f * Cos(12 * p + i)) + fall * (2.6f - 4.8f * fall);
+            if (height <= 0) continue;
+            var at = P(point, height);
+            float r = (7 + 4 * Cos(i * 5)) * lift * (1 - fall * fall);
             Halo(P(point), r * 1.7f, Black, .82f);
             Halo(at, r * 1.7f, 0xff2714, .85f);
             Vector2 a = at + new Vector2(-r, -.24f*r), b = at + new Vector2(.9f*r,-.53f*r);
