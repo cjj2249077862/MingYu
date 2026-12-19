@@ -15,6 +15,7 @@ partial class Hud
             case Screen.Night: NightMenu(); return;
             case Screen.Summit: SummitMenu(); return;
             case Screen.Pick: Rewards(); return;
+            case Screen.Reward: JourneyRewards(); return;
             case Screen.Path:
                 int n = B.Stage + 1;
                 Heading("选择下一站", $"第 {n} 站    /    七站行程");
@@ -26,16 +27,17 @@ partial class Hud
                 Box(265, 85, 1070, 730, Black, .95f); Frame(265, 85, 1070, 730, Gold, .55f);
                 Label("掌钟诀", 800, 157, 58, Gold, 1, true);
                 string[] tips ={"WASD   ·   鼠标|移动与瞄准分开。铜钟朝光标方向挥动。","左键   ·   右键|按住左键三连，末击击飞。按住右键蓄力，松开砸地。",
-                    "Q    锁魂|瞄准敌群聚拢轻敌。枪卫和首领不会被拉动。","E    震魂拳|普攻挂上四秒金纹。敲钟引爆金纹，打出双倍基础伤害。",
-                    "R    万鬼归寂|末击、满蓄重击、震魂拳命中或精准接刀攒回响，四格释放。",
+                    "E    震魂拳|普攻挂上四秒金纹。敲钟引爆金纹，打出双倍基础伤害。",
+                    "R    万鬼归寂|蓄势吸拢范围轻敌，再震飞并引爆金纹；重敌不受吸力。四格回响释放。",
                     "F    镇狱|面向敌人，金边亮时点按接刀，成功后按 E。长按可减伤。","Shift / 空格|冲刺闪避。带斜纹的圆形攻击无法格挡，及时离开。",
-                    "T    围攻修习|按 T 进入桥头，4 换旧场。1 / 2 / 3 重练连击、聚怪、清场。",
+                    "T    围攻修习|按 T 进入桥头，4 换旧场。1 / 2 / 3 重练连击、引爆、清场。",
                     "V    流派试炼|标题页按 V。试炼中按 1 / 2 / 3 换流派，Tab 切换一、三、五阶。",
                     "N    夜行修习|1 灯市、2 戏台、3 长阶。长阶可按 G 击鼓，提前引来下一波。",
-                    "Esc   ·   F11|暂停查阅钟法、切换全屏。每局七站，中途退出不保留本局进度。"};
+                    "出征流程|清尽一房鬼兵，领取唯一一项奖励，再走近远端亮起的门选择下一房。",
+                    "Esc   ·   F11|暂停查阅钟法、切换全屏。每局最多八房，中途退出不保留本局进度。"};
                 for (int i = 0; i < tips.Length; i++)
                 {
-                    var pair = tips[i].Split('|'); float y = 223 + i * 45;
+                    var pair = tips[i].Split('|'); float y = 221 + i * 41;
                     Label(pair[0], 322, y, 21, Gold); Label(pair[1], 530, y, 21, Cream);
                 }
                 Button(Choice.Menu, "返回", 663, 715, 274, 61, true); return;
@@ -48,13 +50,14 @@ partial class Hud
                 Button(Choice.Shake, Settings.Shake ? "镜头震动    开" : "镜头震动    关", center - 190, 416, 380, 55);
                 Button(Choice.Numbers, Settings.Numbers ? "伤害数字    开" : "伤害数字    关", center - 190, 485, 380, 55);
                 Label("WASD 移动    Shift 闪避    左键连击    右键蓄力    F 格挡", center, 568, 17, Cream, 1);
-                Label(H.Arts.Active ? H.Arts.Summary() : B.Duel ? "对练中按 1 普通 · 2 金纹 · 3 破势，重练第一刀" : "Q 聚怪    E 引爆    R 清场    F 迎击", center, 600, 19, Muted, 1);
+                Label(H.Arts.Active ? H.Arts.Summary() : B.Duel ? "对练中按 1 普通 · 2 金纹 · 3 破势，重练第一刀" : "E 引爆    R 吸拢震飞    F 迎击", center, 600, 19, Muted, 1);
                 if (H.Arts.Active) SchoolBook();
                 Button(Choice.Leave, "结束本局", center - 190, 664, 380, 58); return;
             case Screen.Abandon:
                 Heading("放弃本局？", "强化与当前进度将清空，历史纪录保留");
                 Button(Choice.Resume, "继续战斗", 452, 461, 320, 65, true); Button(Choice.Confirm, "返回标题", 825, 461, 320, 65); return;
         }
+        if (B.InExpedition && Game.Journey != null) { JourneyMenu(Page == Screen.Win); return; }
         bool win = Page == Screen.Win, practice = Page == Screen.PracticeDone;
         Heading(practice ? "修习完成" : win ? "长夜破晓" : "钟声未尽", practice ? "再练一次，或踏上正途" : win ? "无面天王已败，寂照寺钟声重现" : "最后一击来自  ·  " + B.Cause);
         Label($"{Rooms.Label(B.Stage, B.Hard)}     /     斩敌 {B.Kills}     /     最高 {H.Best} 连击     /     {(int)B.Time / 60:00} 分 {(int)B.Time % 60:00} 秒", 800, 407, 28, Cream, 1);
@@ -79,9 +82,9 @@ partial class Hud
         Button(Choice.Duel, "天王对练   B", 319, 603, 182, 55, false, 19);
         Button(Choice.Guide, "掌钟诀   H", 121, 671, 182, 55, false, 19);
         Button(Choice.Exit, "退出", 319, 671, 182, 55, false, 19);
-        Label(Settings.Stage > 0 ? $"最远  {Settings.Stage} / {Rooms.Finale}     ·     最高 {Settings.Combo} 连击     ·     通关 {Settings.Wins}" : "七站夜行     ·     键鼠操作     ·     F11 全屏", 123, 764, 18, Muted);
+        Label(Settings.Stage > 0 ? $"最远  第 {Settings.Stage} / {ExpeditionRun.Floors} 房     ·     最高 {Settings.Combo} 连击     ·     通关 {Settings.Wins}" : "八房分岔     ·     逐门前行     ·     键鼠操作     ·     F11 全屏", 123, 764, 18, Muted);
         if (Settings.Recovered) Label("已备份异常存档，设置已重置", 122, 793, 17, Gold);
-        Label("M I N G   Y U     /     0.1.13", 123, 844, 15, 0x8095a6);
+        Label("M I N G   Y U     /     0.4.3", 123, 844, 15, 0x8095a6);
     }
     void Heading(string name, string sub)
     {

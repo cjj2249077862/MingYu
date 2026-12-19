@@ -15,7 +15,7 @@ sealed class Profile
         try
         {
             if (cfg.Load(Path) != Error.Ok || cfg.GetValue("save", "format", 0).AsInt32() != 1) throw new FormatException();
-            Stage = Math.Clamp(cfg.GetValue("save", "room", 0).AsInt32(), 0, Rooms.Finale);
+            Stage = Math.Clamp(cfg.GetValue("save", "room", 0).AsInt32(), 0, ExpeditionRun.Floors);
             Combo = cfg.GetValue("save", "combo", 0).AsInt32();
             Wins = cfg.GetValue("save", "wins", 0).AsInt32();
             Shake = cfg.GetValue("settings", "shake", true).AsBool(); Numbers = cfg.GetValue("settings", "numbers", true).AsBool();
@@ -38,7 +38,15 @@ sealed class Profile
     public void Record(Battle b, bool victory = false)
     {
         if (b.Training) return;
-        Stage = Math.Max(Stage, b.Stage); Combo = Math.Max(Combo, b.Player.Best);
+        Stage = Math.Max(Stage, Math.Min(b.Stage, ExpeditionRun.Floors)); Combo = Math.Max(Combo, b.Player.Best);
+        if (victory) Wins++; Save();
+    }
+    // Records the furthest expedition room actually cleared. Settings, best
+    // combo and total victories remain the only persistent progression.
+    public void RecordExpedition(ExpeditionRun run, Fighter hero, bool victory = false)
+    {
+        if (run == null) return;
+        Stage = Math.Max(Stage, run.ClearedRooms); Combo = Math.Max(Combo, hero.Best);
         if (victory) Wins++; Save();
     }
 }

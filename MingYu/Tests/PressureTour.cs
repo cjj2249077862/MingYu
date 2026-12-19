@@ -16,7 +16,7 @@ public partial class Main
         readonly int seconds, warm, rounds;
         readonly List<double> frameTimes = new(9000);
         ulong start, last;
-        int phase, serial, tick, attacks, pulls, punches, tolls;
+        int phase, serial, tick, attacks, punches, tolls;
         bool sampling;
         int Count => (phase % 3 + 1) * 10;
 
@@ -38,7 +38,7 @@ public partial class Main
             b.Assault.InWave = Rooms.Groups(Rooms.Stairs, false)[^1].Length;
             b.Assault.Sent = b.Assault.Total;
             for (int j = 0; j < 5; j++) b.Player.Arts.Learn(Art.Soul);
-            tick = serial = attacks = pulls = punches = tolls = 0;
+            tick = serial = attacks = punches = tolls = 0;
             start = last = 0;
             frameTimes.Clear();
             sampling = false;
@@ -64,17 +64,14 @@ public partial class Main
             Vector2 forward = Vector2.FromAngle(t * Mathf.Tau / 480);
             Vector2 motion = (forward * 2.1f - hero.Pos).LimitLength();
             Vector2 aim = b.Foes.MinBy(e => e.Pos.DistanceSquaredTo(hero.Pos)).Pos;
-            bool pull = t < 38 && hero.CoolQ <= 0;
             bool punch = t is >= 86 and <= 146 && hero.CoolE <= 0;
             bool toll = t >= 244 && hero.Energy == 4;
-            var cmd = new Command(motion, pull ? hero.Pos + forward * 2.4f : aim, Swing: true,
-                Q: pull, E: punch, R: toll);
+            var cmd = new Command(motion, aim, Swing: true, E: punch, R: toll);
             int previous = hero.StrikeId;
             b.Step(dt, cmd);
             if (sampling && previous != hero.StrikeId)
             {
                 attacks++;
-                if (hero.Action == Move.Pull) pulls++;
                 if (hero.Action == Move.Punch) punches++;
                 if (hero.Action == Move.Ultimate) tolls++;
             }
@@ -100,8 +97,8 @@ public partial class Main
             frameTimes.Sort();
             double p95 = frameTimes[(int)Math.Ceiling(frameTimes.Count * .95) - 1];
             int slow = frameTimes.Count(f => f > 50);
-            GD.Print($"BENCH result count={Count} repeat={phase / 3 + 1} seconds={elapsed:F2} fps={frameTimes.Count / elapsed:F2} p95={p95:F2} max={frameTimes[^1]:F2} over50={slow} actions={attacks} Q={pulls} E={punches} R={tolls}");
-            if (attacks == 0 || seconds >= 60 && Math.Min(Math.Min(pulls, punches), tolls) == 0)
+            GD.Print($"BENCH result count={Count} repeat={phase / 3 + 1} seconds={elapsed:F2} fps={frameTimes.Count / elapsed:F2} p95={p95:F2} max={frameTimes[^1]:F2} over50={slow} actions={attacks} E={punches} R={tolls}");
+            if (attacks == 0 || seconds >= 60 && Math.Min(punches, tolls) == 0)
             {
                 GD.PrintErr("BENCH FAIL Missing live attacks");
                 game.GetTree().Quit(1);

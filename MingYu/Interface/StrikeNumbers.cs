@@ -16,8 +16,15 @@ partial class Hud
     }
     readonly List<StrikeNumber> numbers = new();
     readonly Dictionary<Mob, Vector2> markers = new();
-    static bool ShowBar(Mob e) => e.Kind != Role.Weaver && !e.Boss &&
-        (e.Life < e.Health || e.Tough || e.Intent == Intent.Wind);
+    internal const float SmallBarWidth = 48f, EliteBarWidth = 112f, BossBarWidth = 320f, BossStanceWidth = BossBarWidth;
+    internal const float SmallBarHeight = 4f, BossBarHeight = 6f, BossStanceHeight = BossBarHeight, BossBarClearance = BossBarHeight * 2 + 15f;
+    internal static float HealthBarWidth(Mob e) => e.Boss ? BossBarWidth : e.Elite ? EliteBarWidth : SmallBarWidth;
+    internal static float HealthBarHeight(Mob e) => e.Boss ? BossBarHeight : SmallBarHeight;
+    internal static float StanceBarWidth(Mob e) => e.Boss ? BossStanceWidth : 0;
+    internal static float StanceBarHeight(Mob e) => e.Boss ? BossStanceHeight : 0;
+    internal static bool ShowsHealthBar(Mob e) => e.Boss || e.Elite ||
+        e.Kind != Role.Weaver && (e.Life < e.Health || e.Intent == Intent.Wind);
+    internal static bool ShowsStanceBar(Mob e) => e.Boss;
 
     void PlaceMarkers()
     {
@@ -29,7 +36,7 @@ partial class Hud
                 float h = SpiritTowers.HeightScale(enemy,H.Pos);
                 markers[enemy] = h < .62f ? P(enemy.Pos)+new Vector2(0,25) : P(enemy.Pos,3.97f*h);
             }
-            else if (enemy.Mark > 0 || ShowBar(enemy))
+            else if (enemy.Mark > 0 || ShowsHealthBar(enemy) || EnemyAttackChain.Read(enemy).Active)
                 markers[enemy] = View.MaskBar(enemy);
         }
     }
@@ -40,8 +47,18 @@ partial class Hud
         foreach (var (enemy,bar) in markers)
         {
             float gap = enemy.Mark > 0 ? 44 : 30;
-            if (Abs(p.X - bar.X) < (enemy.Lamp ? 90 : 73) &&
-                p.Y > bar.Y-gap && first < bar.Y+27)
+            float reach = enemy.Lamp ? 90 : HealthBarWidth(enemy) * .5f + 49;
+            var chain = EnemyAttackChain.Read(enemy);
+            if (chain.Active)
+            {
+                // Keep damage text above the linked-attack plate, not just
+                // above the health bar it sits over.
+                gap = Max(gap, ChainBadgeGap + ChainBadgeHeight(chain) + 20);
+                reach = Max(reach, ChainBadgeWidth(chain) * .5f + 30);
+            }
+            float below = enemy.Boss ? BossBarClearance + 15 : 27;
+            if (Abs(p.X - bar.X) < reach &&
+                p.Y > bar.Y-gap && first < bar.Y+below)
                 p.Y = bar.Y-gap;
         }
         return p;

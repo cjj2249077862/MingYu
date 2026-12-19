@@ -13,9 +13,22 @@ static class ArtRoutes
         var enemy = Autoplay.Target(b);
         if (Autoplay.CutDanger(b, out var escape))
             return new(escape, h.Pos + escape, Held: h.Action == Move.Charge, Dodge: b.Play.Remaining < .29f);
-        if (enemy == null) return new((-h.Pos).LimitLength(), Vector2.Up);
+        if (enemy == null)
+        {
+            if (b.InExpedition && !b.Cleared)
+            {
+                Vector2 post = b.JourneyNextStation;
+                if (post.DistanceSquaredTo(h.Pos) > .5f * .5f)
+                    return new(b.Guide(h.Pos, post, Battle.Dir(post - h.Pos, Vector2.Up)), post);
+            }
+            return new((-h.Pos).LimitLength(), Vector2.Up);
+        }
+        // No-F policies may still walk and dash out of the unguardable storm.
+        if (Autoplay.RainEscape(b, out var rainEscape, out float rainTimer))
+            return new(Battle.Dir(rainEscape, -Battle.Dir(enemy.Pos - h.Pos, Vector2.Right)), enemy.Pos,
+                Held: h.Action == Move.Charge, Dodge: rainTimer < .18f);
         float distance = enemy.Pos.DistanceTo(h.Pos);
-        Vector2 approach = Battle.Dir(enemy.Pos - h.Pos, Vector2.Right);
+        Vector2 approach = b.Guide(h.Pos, enemy.Pos, Battle.Dir(enemy.Pos - h.Pos, Vector2.Right));
         float threat = b.Foes.Where(e => e.Covers(h.Pos)).Select(e => e.TimeToHit)
             .DefaultIfEmpty(float.PositiveInfinity).Min();
         bool dodge = threat <= .1334f && h.Invincible < threat && h.Stamina >= 35 && h.DashCool == 0;

@@ -7,11 +7,12 @@ sealed partial class Battle
     // Duels and the repeatable weapon demos keep their original choreography.
     public bool Tactics => Stage != Rooms.Finale && !ScriptedDrill && !TrialOpening;
 
-    void Walk(Mob e, Vector2 direction, float speed, float dt)
+    void Walk(Mob e, Vector2 direction, float speed, float dt, bool seek = false)
     {
         e.Moving = true;
         e.Walk += dt;
-        e.Pos = Bounds(e.Pos + direction * dt * speed);
+        if (Field.Expanded && seek) direction = SeekDirection(e, Player.Pos, direction);
+        e.Pos = MoveBody(e.Pos, direction * dt * speed, e.Radius);
     }
 
     // Only uncommitted enemies can reposition. Once a telegraph starts,
@@ -24,7 +25,7 @@ sealed partial class Battle
         if (!Tactics)
         {
             if (distance <= reach) return false;
-            Walk(e, d, speed, dt);
+            Walk(e, d, speed, dt, seek: true);
             return true;
         }
 
@@ -36,7 +37,7 @@ sealed partial class Battle
         {
             // Do not open a spear line or place a seal from outside the shot.
             e.Sidestep = 0;
-            Walk(e, d, distance > 8 ? 4.84f : speed, dt);
+            Walk(e, d, distance > 8 ? 4.84f : speed, dt, seek: true);
             return true;
         }
         if (e.FootworkCooldown <= 0 && (caster && distance < 4.3f || e.Kind == Role.Pike && distance < 1.83f))
@@ -80,7 +81,7 @@ sealed partial class Battle
             }
             float arc = .67f * Mathf.SmoothStep(1.9f, 3.8f, distance);
             var flank = d.Rotated(-Mathf.Clamp(crowd * 2.3f, -1, 1) * arc);
-            if (Bounds(e.Pos + flank) == e.Pos + flank) d = flank;
+            if (Field.Expanded ? FreePosition(e.Pos + flank, e.Radius * .62f) : Bounds(e.Pos + flank) == e.Pos + flank) d = flank;
         }
         if (e.Elite)
         {
@@ -90,7 +91,7 @@ sealed partial class Battle
         // Compress long approaches only. The last few metres retain the
         // slower approach so there is room to set up a sweep or heavy hit.
         speed = Mathf.Lerp(speed, 4.68f, Mathf.SmoothStep(5.1f, 12.3f, distance));
-        Walk(e, d, speed, dt);
+        Walk(e, d, speed, dt, seek: true);
         return true;
     }
 }

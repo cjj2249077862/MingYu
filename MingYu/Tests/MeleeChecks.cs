@@ -119,7 +119,7 @@ static partial class WeaponChecks
     {
         Swings(expect);
         Charge(expect);
-        Pull(expect);
+        Inhale(expect);
         Waves(expect);
         Formations(expect);
     }

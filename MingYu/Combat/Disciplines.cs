@@ -64,5 +64,6 @@ sealed partial class Battle
             SecondaryHit(e, damage, center, group, kind == Effect.Descent ? 1.54f : .84f);
             if (mark && e.Alive) e.Mark = 4;
         }
+        HitPropsCircle(center, radius, damage);
     }
 }

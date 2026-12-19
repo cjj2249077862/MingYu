@@ -17,7 +17,15 @@ static class StreetLight
         // The local .NET player also runs after a clean checkout without an
         // editor import. Exported builds use Godot's remapped textures.
         string path = Root + name + ".png";
-        if (ArtSource.Imported) return GD.Load<Texture2D>(path);
+        // An editor run normally keeps the raw-file fallback so a fresh
+        // checkout works before its first import. Once Godot has imported the
+        // texture, load the imported resource instead: mixing a sibling .import
+        // with Image.LoadFromFile logs an "will not work on export" warning.
+        if (ArtSource.Imported || ResourceLoader.Exists(path))
+        {
+            var imported = GD.Load<Texture2D>(path);
+            if (imported != null) return imported;
+        }
         using var source = Image.LoadFromFile(path);
         source.GenerateMipmaps();
         return ImageTexture.CreateFromImage(source);

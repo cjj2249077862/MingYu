@@ -10,10 +10,11 @@ sealed class OrbitState
     public readonly Vector2[] Points = new Vector2[4];
     public readonly float[] Flash = new float[4];
     readonly Dictionary<(int bell, int target), double> ready = new();
+    readonly Dictionary<(int bell, int prop), double> propReady = new();
     public void Reset()
     {
         Count = Contacts = 0; Rush = Phase = 0;
-        ready.Clear(); System.Array.Clear(Flash);
+        ready.Clear(); propReady.Clear(); System.Array.Clear(Flash);
     }
     public void Place(Vector2 center, int rank, float dt)
     {
@@ -34,6 +35,15 @@ sealed class OrbitState
         Contacts++; Flash[slot] = .135f;
         return true;
     }
+    public bool TouchProp(int slot, BreakableState prop, Vector2 point, double clock)
+    {
+        if (point.DistanceTo(prop.Pos) > prop.Radius + .81f) return false;
+        var key = (slot, prop.Index);
+        if (propReady.TryGetValue(key, out double next) && clock < next) return false;
+        propReady[key] = clock + .55;
+        Flash[slot] = .135f;
+        return true;
+    }
 }
 
 sealed partial class Battle
@@ -45,7 +55,7 @@ sealed partial class Battle
         int rank = Player.Arts[Art.Orbit];
         Dec(ref Orbit.Rush, dt);
         Orbit.Place(Player.Pos, rank, dt);
-        for (int i = 0; i < Orbit.Count; i++)
+            for (int i = 0; i < Orbit.Count; i++)
         {
             var point = Orbit.Points[i];
             int batch = 0;
@@ -62,6 +72,14 @@ sealed partial class Battle
                     Accent(Sound.Tide, .15f);
                 }
                 else Accent(Sound.OrbitTap);
+            }
+            foreach (var prop in Breakables)
+            {
+                if (!prop.Alive || !Orbit.TouchProp(i, prop, point, WorldClock)) continue;
+                var d = Dir(point - Player.Pos, Player.Face).Rotated(PI / 2);
+                Fx(Effect.OrbitCut, prop.Pos, .62f, .221f, 0x70ffdf, end: d);
+                HitBreakable(prop, 112, d);
+                Accent(Sound.OrbitTap);
             }
         }
     }

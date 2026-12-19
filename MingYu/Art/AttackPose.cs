@@ -65,17 +65,6 @@ readonly record struct AttackPose(float Reach, float Angle, float Lift, float Ti
         };
     }
 
-    public static AttackPose Pull(Fighter h)
-    {
-        float cast = Ease(0, Fighter.PullTime, h.Age) * (1 - Ease(Fighter.PullTime, h.Length, h.Age));
-        float haul = Ease(.085f, .145f, h.Age) * (1 - Ease(.176f, .31f, h.Age));
-        return new(Mathf.Lerp(1.23f, h.Pos.DistanceTo(h.Target), cast), .44f * (1 - cast),
-            .84f + .64f * Sin(PI * cast), .34f + 1.17f * cast)
-        {
-            Tension = haul, Bow = .33f * Sin(PI * cast)
-        };
-    }
-
     public static AttackPose Strike(Fighter h)
     {
         bool big = h.Action == Move.Ultimate;

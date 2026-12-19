@@ -45,13 +45,18 @@ sealed class SoundBank
         double counter = CounterSounds.Length(id);
         double weapon = CombatSounds.Length(id);
         var noiseSource = weapon > 0 ? combat : rng;
-        double len = pitch > 0 ? 2.1 : counter > 0 ? counter : weapon > 0 ? weapon : id switch { Sound.Toll => 2.45, Sound.Parry => 2.1, Sound.Ding or Sound.Victory or Sound.Lose => 1.6, Sound.Thunder => .68, Sound.Alert => .35, _ => .35 };
+        double len = pitch > 0 ? 2.1 : counter > 0 ? counter : weapon > 0 ? weapon : id switch { Sound.Toll => 2.45, Sound.Parry => 2.1, Sound.Ding or Sound.Victory or Sound.Lose => 1.6, Sound.Thunder => .68, Sound.ChainWarning => .62, Sound.Alert => .35, _ => .35 };
         var data = new byte[(int)(len * Rate) * 2]; double noise = 0;
         for (int i = 0; i < data.Length / 2; i++)
         {
             double t = i / (double)Rate, raw = noiseSource.NextDouble() * 2 - 1;
             noise = noise * .79 + raw * .21;
             double Tone(double hz, double decay) => Sin(Tau * t * hz) * Exp(-decay * t);
+            double Bell(double hz, double wait, double decay)
+            {
+                double at = t - wait;
+                return at < 0 ? 0 : Sin(Tau * at * hz) * Exp(-decay * at);
+            }
             double Gong(double hz) => Tone(hz, 2) + .43 * Tone(hz * 2.44, 3.7) + .32 * Tone(hz * 3.82, 4.7) + .21 * Tone(hz * 5.51, 7) + .14 * Tone(hz * 1.027, 2.1);
             double Hit(double hz) => Sin(Tau * (hz * t + 2 * (1 - Exp(-62 * t)))) * Exp(-19 * t);
             double a = pitch > 0 ? Tone(pitch, 2.3) + .31 * Tone(pitch * 2, 4) + .14 * Tone(pitch * 3, 5) + noise * Exp(-42 * t) :
@@ -70,6 +75,9 @@ sealed class SoundBank
                   Sound.Hurt => Hit(48) + noise * 2 * Exp(-12 * t),
                   Sound.Guard => Gong(529) * Exp(-14 * t),
                   Sound.Alert => Tone(416 + t * 140, 8) * .41 + Tone(881, 12) * .3,
+                  // Two rising bronze ticks: the opening hit has landed and
+                  // the committed return strike is still on its way.
+                  Sound.ChainWarning => .56 * Bell(1046.5, 0, 34) + .42 * Bell(1568, 0, 46) + .68 * Bell(1318.5, .125, 19) + .36 * Bell(2093, .125, 30) + .28 * Bell(659.25, .125, 10),
                   Sound.Victory => Gong(293.66) + .6 * Gong(440),
                   Sound.Lose => Gong(73.42) + Tone(109, 4),
                   Sound.Stab => noise * 2.3 * Exp(-11 * t) + Hit(54),
@@ -107,8 +115,9 @@ sealed class SoundBank
             Play(clips[s], level, .985f + .03f * rng.NextSingle(), 0);
             return;
         }
-        float duck = s is Sound.Parry or Sound.Alert or Sound.Select ? 0 : 7;
-        Play(clips[s], s == Sound.Alert ? -11 : -6, .961f + .08f * rng.NextSingle(), duck);
+        float duck = s is Sound.Parry or Sound.Alert or Sound.ChainWarning or Sound.Select ? 0 : 7;
+        Play(clips[s], s switch { Sound.Alert => -11, Sound.ChainWarning => -8, _ => -6 },
+            s == Sound.ChainWarning ? 1 : .961f + .08f * rng.NextSingle(), duck);
     }
     static readonly int[] Notes = { 0, 3, 5, 4, 2, 0, 3, 1, 0, 2, 3, 5, 4, 3, 1, 2 };
     public void Tick(float dt, bool boss, bool mute, float intensity, bool charge)

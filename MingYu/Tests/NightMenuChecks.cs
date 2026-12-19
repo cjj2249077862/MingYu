@@ -24,7 +24,11 @@ public partial class Main
         if (Page != Screen.Fight || Fight.Lamps?.Broken != 0 || Fight.Kills != 0) throw new Exception("Market replay");
         Send(Key.Key2);
         for (int i = 0; i < 160 && Fight.Play?.Cue != StageCue.Exchange; i++) StepGame(1 / 60f, new());
-        if (Fight.Play?.Cue != StageCue.Exchange) throw new Exception("Exchange did not start");
+        if (Fight.Play?.Cue != StageCue.Exchange)
+        {
+            GD.PrintErr($"NIGHT theater debug cue={Fight.Play?.Cue} rec={Fight.Play?.Recovery} master={Fight.Play?.Master?.Pos}/{Fight.Play?.Master?.Intent} actor0={Fight.Play?.Actors[0]?.Pos}/{Fight.Play?.Actors[0]?.Intent} actor1={Fight.Play?.Actors[1]?.Pos}/{Fight.Play?.Actors[1]?.Intent} center={Fight.Camera.Center} player={Fight.Player.Pos} doors={Fight.Doors.Count} spawn={Fight.SpawnIn}");
+            throw new Exception("Exchange did not start");
+        }
         float timer = Fight.Play.Remaining;
         Send(Key.Escape);
         if (Page != Screen.Pause || Fight.Play.Remaining != timer) throw new Exception("Practice pause");
@@ -57,52 +61,11 @@ public partial class Main
 
     void VerifyNightCampaign()
     {
-        // Run the other fork through the live menus, including the fifth
-        // gift, reroll and summit. Never edit enemy or player state.
-        Send(Key.Enter); Send(Key.Key2);
-        for (int room = 1; room <= Rooms.Fork; room++)
-        {
-            if (Fight.Stage != room || Fight.Training || Fight.Player.Arts.Total != Math.Min(5, room))
-                throw new Exception("Wrong station or rank at " + room);
-            FinishPracticeRoom();
-            if (Page != Screen.Pick || Fight.Player.Gifts.Count != room - 1)
-                throw new Exception("Missing gift at " + room);
-            if (room == Rooms.Fork)
-            {
-                if (!Reroll || !Fight.Hard || Fight.Play.Master.Alive) throw new Exception("Theater reward");
-                var original = Cards.ToArray();
-                Send(Key.Right);
-                Send(Key.Tab);
-                if (NextArt != Art.Orbit || Reroll || Cards.SequenceEqual(original))
-                    throw new Exception("Theater reroll");
-                var after = Cards.ToArray();
-                Send(Key.Tab);
-                if (!Cards.SequenceEqual(after)) throw new Exception("Double reroll");
-            }
-            PageAge = 1; Send(Key.Key2);
-            if (Rooms.HasChoice(room + 1))
-            {
-                if (Page != Screen.Path) throw new Exception("Missing fork");
-                PageAge = 1;
-                Send(room == 4 ? Key.Key2 : Key.Key1);
-            }
-        }
-        if (Fight.Stage != Rooms.Stairs || Fight.Player.Gifts.Count != 5 || Fight.Player.Arts[Art.Orbit] != 5)
-            throw new Exception("Rank overflow or lost fifth gift");
-        FinishPracticeRoom();
-        if (Page != Screen.Summit || Fight.Assault.Fallen != StairAssault.Headcount)
-            throw new Exception("No rest at the summit");
-        Send(Key.Enter);
-        if (Page != Screen.Summit) throw new Exception("Summit did not absorb old input");
-        Send(Key.Escape); Send(Key.Escape);
-        if (Page != Screen.Summit) throw new Exception("Cancel abandon at summit");
-        var hero = Fight.Player;
-        int life = hero.Life, energy = hero.Energy;
-        PageAge = 1; Send(Key.Enter);
-        if (Page != Screen.Fight || Fight.Stage != Rooms.Finale || hero.Life != life ||
-            hero.Energy != energy || Fight.Player != hero || hero.Gifts.Count != 5 || Fight.Assault != null)
-            throw new Exception("Temple transition lost run progress");
+        // A second start through the live menus now runs the whole branching
+        // expedition with the Orbit school, including every walk-in exit and
+        // the final boss. Legacy seven-room combat remains covered by logic.
+        PlayLiveJourneyToWin(Art.Orbit);
         Title();
-        GD.Print("NIGHT CAMPAIGN PASS third fork / weaver / fifth gift / one reroll / rank cap / summit / temple");
+        GD.Print("NIGHT CAMPAIGN PASS second live expedition / eight rooms / walk-in choices / one reward each / boss / win");
     }
 }

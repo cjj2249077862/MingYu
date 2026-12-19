@@ -10,18 +10,32 @@ partial class Hud
     public void Spawn(Notice n)
     {
         if (n.Kind == Effect.Damage && n.StrikeId != 0) CountHit(n);
-        else if (n.Kind is Effect.SweepHit or Effect.Fracture or Effect.Tether or Effect.Gather
+        else if (n.Kind is Effect.SweepHit or Effect.Fracture
             or Effect.Resonance or Effect.Toll or Effect.Detonate or Effect.Burst or Effect.Embers
             or Effect.SoulPath or Effect.SoulRing or Effect.SoulFall or Effect.Choir or Effect.OrbitCut
             or Effect.Tide or Effect.Quake or Effect.Vortex or Effect.Descent)
-            strikes.Add((n, B.WorldClock));
+        {
+            bool beat = B.UltimateImpact.Active;
+            strikes.Add((n, beat ? B.ImpactClock : B.WorldClock, beat));
+        }
         else fx.Add((n, 0));
     }
     public void UpdateFx(float dt, float worldRate)
     {
+        // The room-clear beat is a deliberate close on combat feedback: let
+        // the sparks and rings keep slowing with the world, but retire the
+        // last damage numerals and combat captions immediately so they do not
+        // bury the symbols flying out of the final corpse.
+        if (B.InExpedition && B.RoomClear.Triggered)
+        {
+            numbers.Clear();
+            for (int i = fx.Count - 1; i >= 0; i--)
+                if (fx[i].n.Kind == Effect.Text) fx.RemoveAt(i);
+        }
         TickNumbers(dt);
         for (int i = strikes.Count - 1; i >= 0; i--)
-            if (B.WorldClock - strikes[i].start >= strikes[i].notice.Duration) strikes.RemoveAt(i);
+            if ((strikes[i].beat ? B.ImpactClock : B.WorldClock) - strikes[i].start >= strikes[i].notice.Duration)
+                strikes.RemoveAt(i);
         for (int i = fx.Count - 1; i >= 0; i--)
         {
             var (n, age) = fx[i];
@@ -104,29 +118,43 @@ partial class Hud
         {
             if (e.Lamp) { LampSign(e); continue; }
             var q = markers.GetValueOrDefault(e);
-            if (ShowBar(e))
-                Bar(q.X - 24, q.Y, 48, 4, e.Life / e.Health, e.Bound ? 0xff68b1 : 0xf75139);
+            if (ShowsHealthBar(e)) EnemyMeters(e, q);
             if (e.Mark > 0) { Diamond(q.X, q.Y - 12, 7, Gold); Diamond(q.X, q.Y - 12, 3, Black); }
             if (e.Intent is not (Intent.Wind or Intent.Strike)) continue;
+            // Golden wheel swords are telegraphed at their own landing marks.
+            if (e.Attack == Strike.Rain && e.Mind != null) continue;
             bool falling = e.Intent == Intent.Strike;
             float progress = falling ? 1 : 1 - e.Clock / e.Duration;
             float a = e.Aim.Angle(), r = e.AttackDist;
             bool canParry = B.ParryCue(e);
             int col = canParry ? 0xffdb8e : 0xff4b40;
-            float width = canParry ? 4 : 2;
+            bool verdict = e.Attack == Strike.Verdict && e.Mind != null;
+            float width = (canParry ? 4 : 2) + (verdict ? 1 : 0);
             bool floor = !e.Guardable;
             Vector2 origin = e.Place;
             if (B.Tactics && e.Attack is Strike.Thrust or Strike.Hex)
                 StaffCue(e, progress, canParry);
-            if (e.Attack == Strike.Thrust)
+            if (e.Attack is Strike.Thrust or Strike.Rush)
             {
-                Vector2 n = e.Aim.Orthogonal() * .58f, v = e.Aim * r;
+                bool rush = e.Attack == Strike.Rush;
+                Vector2 n = e.Aim.Orthogonal() * (rush ? .74f : .58f), v = e.Aim * r;
                 var quad = new Vector2[] { P(origin + n), P(origin + n + v), P(origin - n + v), P(origin - n) };
-                DrawColoredPolygon(quad, falling ? C(Gold, .17f * fill) : C(0xff3223, .26f * fill));
+                DrawColoredPolygon(quad, falling ? C(Gold, (rush ? .23f : .17f) * fill) : C(0xff3223, (rush ? .3f : .26f) * fill));
                 var outline = new Vector2[] { quad[0], quad[1], quad[2], quad[3], quad[0] };
                 if (strikes.Count > 0) DrawPolyline(outline, C(Black, .83f), width + 3, true);
                 DrawPolyline(outline, C(col), width, true);
-                DrawLine(P(origin), P(origin + v * progress), C(col, .65f), 4, true); continue;
+                DrawLine(P(origin), P(origin + v * progress), C(col, .65f), rush ? 5 : 4, true);
+                if (rush)
+                {
+                    Vector2 side = e.Aim.Orthogonal();
+                    for (int i = 1; i <= 3; i++)
+                    {
+                        float u = i / 4f, dash = (1 - progress * 4 + i * .27f) % 1;
+                        Vector2 mark = origin + e.Aim * (r * u) + side * (dash < .5f ? .26f * Sin(T * 12 + i) : 0);
+                        Diamond(P(mark).X, P(mark).Y, 4.5f + 2.5f * (1 - progress), col, .56f * fill);
+                    }
+                }
+                continue;
             }
             // A disk has no center vertex on its perimeter. Repeating the start
             // point or including the center would make the polygon self-touch.
@@ -142,6 +170,15 @@ partial class Hud
             }
             DrawPolyline(wedge, C(col, .9f), width, true); DrawLine(wedge[^1], wedge[0], C(col, .85f), width);
             if (!falling) Ellipse(origin, r * progress, col, .77f, 3, a - e.Angle, a + e.Angle);
+            if (verdict)
+            {
+                Ellipse(origin, r * (.94f - .035f * progress), 0xffb43c, .62f * fill, 2, a - e.Angle * .82f, a + e.Angle * .82f, .015f);
+                for (int i = -2; i <= 2; i++)
+                {
+                    Vector2 mark = origin + Vector2.FromAngle(a + e.Angle * .61f * i) * (r * .78f);
+                    Diamond(P(mark).X, P(mark).Y, i == 0 ? 5.5f : 3.5f, Gold, .72f * fill);
+                }
+            }
             if (floor)
             {
                 for (float k = -.85f; k <= .86f; k += .18f)
@@ -157,6 +194,68 @@ partial class Hud
         if (H.Action == Move.Guard) Ellipse(H.Pos, 1.27f, H.Guard.Perfect ? Gold : Jade, .92f, 6, H.Face.Angle() - 1.2f, H.Face.Angle() + 1.2f, .65f);
         if (H.Action == Move.Charge) Ellipse(H.Pos, 1.03f, H.Full ? Gold : Cream, .95f, 5, 0, Max(.005f, H.ChargePower * Tau));
         if (H.Counter > 0) Ellipse(H.Pos, 1.25f, Gold, .9f, 3, 0, Max(.01f, H.Counter * Tau / Fighter.CounterWindow));
+    }
+    void EnemyMeters(Mob e, Vector2 q)
+    {
+        float width = HealthBarWidth(e);
+        float height = HealthBarHeight(e);
+        Bar(q.X - width * .5f, q.Y, width, height, e.Life / e.Health, e.Bound ? 0xff68b1 : 0xf75139);
+        if (!ShowsStanceBar(e)) return;
+        float stance = StanceBarWidth(e);
+        float stanceHeight = StanceBarHeight(e);
+        float stanceY = q.Y + height + 7;
+        Bar(q.X - stance * .5f, stanceY, stance, stanceHeight, e.Stance / 100, 0xf1ae40);
+        if (e.Intent == Intent.Broken) Label("破势", q.X + stance * .5f + 8, stanceY + stanceHeight * .5f, 19, Gold, 0, true);
+    }
+    void RushSlashFx(Notice n, float age, float fade)
+    {
+        float k = Clamp(age / n.Duration);
+        Vector2 dir = n.To.Normalized(), side = dir.Orthogonal();
+        // RushSlash carries the full hit line: At is the captured windup
+        // origin and Radius is AttackDist, so the blade trail ends exactly
+        // where Covers stops. The King stops two metres short of that tip.
+        Vector2 tail = n.At, tip = n.At + dir * n.Radius;
+        Vector2 body = tip - dir * 2f;
+        float reach = Mathf.SmoothStep(0, 1, Clamp(k / .24f));
+        Vector2 head = tail.Lerp(tip, reach);
+        DrawLine(P(tail, .34f), P(head, .46f), C(0xff7a32, .26f * fade), 30, true);
+        DrawLine(P(tail, .52f), P(head, .56f), C(0xffc954, .62f * fade), 12, true);
+        DrawLine(P(tail, .56f), P(head, .58f), C(0xfff9dc, fade), 3.4f, true);
+        for (int i = -2; i <= 2; i++)
+        {
+            if (i == 0) continue;
+            float off = i * .23f;
+            Vector2 from = tail + side * off + dir * ((1 - reach) * n.Radius * .42f);
+            Vector2 to = tip + side * off;
+            DrawLine(P(from, .44f + Abs(i) * .055f), P(to, .5f + Abs(i) * .05f),
+                C(i > 0 ? 0xffdb88 : 0xffb052, (.5f - .13f * Abs(i)) * fade), 3.2f, true);
+        }
+        Ellipse(body, 1.08f + .54f * k, 0xffc65d, .88f * fade, 7.5f, dir.Angle() - 1.32f, dir.Angle() + 1.3f, .56f);
+        Ellipse(body, .9f + .38f * k, 0xfff4c5, .7f * fade, 2.4f, dir.Angle() - 1.12f, dir.Angle() + 1.1f, .64f);
+    }
+    void VerdictSlashFx(Notice n, float age, float fade)
+    {
+        float k = Clamp(age / n.Duration);
+        float angle = n.To.Angle();
+        float grow = .8f + .2f * Mathf.SmoothStep(0, 1, Clamp(k / .32f));
+        float r = n.Radius * grow;
+        Ellipse(n.At, r, 0xffa13c, fade * fade, 25, angle - 1.08f, angle + 1.08f, .4f);
+        Ellipse(n.At, r * .965f, 0xffe190, fade, 12, angle - 1f, angle + 1f, .56f);
+        Ellipse(n.At, r * .915f, 0xfffbdd, fade, 4f, angle - .91f, angle + .91f, .7f);
+        for (int i = -6; i <= 6; i++)
+        {
+            float a = angle + i * .17f;
+            float d = r * (.38f + .52f * Clamp(k * 1.5f + i * .023f));
+            Vector2 at = P(n.At + Vector2.FromAngle(a) * d, .48f + .22f * k);
+            Diamond(at.X, at.Y, (i % 3 == 0 ? 6.5f : 3.6f) * fade, i % 2 == 0 ? 0xffd36d : 0xffefbd, fade);
+        }
+        for (int i = 0; i < 10; i++)
+        {
+            float a = angle + (i - 4.5f) * .19f;
+            Vector2 from = P(n.At + Vector2.FromAngle(a) * r * (.54f + .06f * (i % 3)), .48f);
+            Vector2 to = P(n.At + Vector2.FromAngle(a) * r * (1.01f + .07f * k), .42f + .19f * k);
+            DrawLine(from, to, C(i % 2 == 0 ? 0xffe8a4 : 0xff9b42, fade * .58f), 2.2f * fade, true);
+        }
     }
     void Feedback()
     {
@@ -189,6 +288,10 @@ partial class Hud
                     break;
                 case Effect.Slash:
                     Ellipse(n.At, r, tint, f, 8, n.To.Angle() - 1, n.To.Angle() + 1, .5f); break;
+                case Effect.RushSlash:
+                    RushSlashFx(n, age, f); break;
+                case Effect.VerdictSlash:
+                    VerdictSlashFx(n, age, f); break;
                 case Effect.Bolt:
                     var a = P(n.At, 1); var b = P(n.To, 1); var prev = a;
                     for (int i = 1; i <= 7; i++)

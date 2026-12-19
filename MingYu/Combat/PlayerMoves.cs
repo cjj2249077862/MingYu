@@ -12,7 +12,7 @@ sealed partial class Battle
     {
         Player.Guard.Capture(c);
         if (c.Swing) swingBuffer = .12f;
-        var m = c.Dodge ? Move.Dash : c.R ? Move.Ultimate : c.E ? Move.Punch : c.Q ? Move.Pull :
+        var m = c.Dodge ? Move.Dash : c.R ? Move.Ultimate : c.E ? Move.Punch :
             c.Release ? Move.Heavy : Move.Free;
         if (m == Move.Free) return;
         buffer = m; bufferTime = .16f;
@@ -21,7 +21,7 @@ sealed partial class Battle
     {
         var h = Player; h.Age += dt;
         Dec(ref h.Counter, dt); Dec(ref h.Flash, dt); Dec(ref h.Invincible, dt); Dec(ref h.Stun, dt);
-        Dec(ref h.CoolQ, dt); Dec(ref h.CoolE, dt); Dec(ref h.ComboLeft, dt);
+        Dec(ref h.CoolE, dt); Dec(ref h.ComboLeft, dt);
         h.Guard.Tick(dt, h);
         Dec(ref h.DashCool, dt); Dec(ref h.EnergyRegen, dt); Dec(ref h.Next, dt);
         if (h.EnergyRegen == 0) h.Stamina = Min(100, h.Stamina + 25 * dt);
@@ -49,7 +49,7 @@ sealed partial class Battle
             h.DodgeDir = Dir(c.MoveDir, aim);
             Fx(Effect.Dash, h.Pos, 1, .25f, 0x9ddad8, "", h.Pos + h.DodgeDir * 3); SoundAt(Sound.Dash);
         }
-        if (h.Action == Move.Dash) { h.Pos = Bounds(h.Pos + h.DodgeDir * (17f * dt)); return; }
+        if (h.Action == Move.Dash) { h.Pos = MoveBody(h.Pos, h.DodgeDir * (17f * dt), BodyRadius); return; }
         if (h.Guard.Perfect && GuardState.CanRaise(h)) Enter(Move.Guard, 0);
         if (h.Action == Move.Charge)
         {
@@ -68,12 +68,8 @@ sealed partial class Battle
         else if (interrupt && buffer == Move.Ultimate && h.Energy == 4)
         {
             Enter(Move.Ultimate, .62f); h.Energy = 0; h.Invincible = .78f;
+            BeginUltimate();
             SoundAt(Sound.Inhale);
-        }
-        else if (interrupt && buffer == Move.Pull && h.CoolQ <= 0)
-        {
-            Enter(Move.Pull, .31f); h.CoolQ = Fighter.PullCooldown; h.Target = Bounds(h.Pos + (c.Cursor - h.Pos).LimitLength(7));
-            SoundAt(Sound.Snare);
         }
         else if (c.Guard && GuardState.CanRaise(h)) Enter(Move.Guard, 0);
         if (h.Action == Move.Free)
@@ -92,18 +88,19 @@ sealed partial class Battle
         float speed = h.Action switch { Move.Free => 5.88f, Move.Charge or Move.Guard => 2.36f, Move.Swing => 3.88f, _ => .87f };
         h.Stepping = c.MoveDir.LengthSquared() > .04f;
         h.Stride += dt * speed * .23f;
-        h.Pos = Bounds(h.Pos + c.MoveDir.LimitLength() * speed * dt);
+        h.Pos = MoveBody(h.Pos, c.MoveDir.LimitLength() * speed * dt, BodyRadius);
         switch (h.Action)
         {
             case Move.Swing:
                 if (h.Chain < 2 && h.Age >= .08f && h.Age <= .32f) Sweep();
                 if (h.Chain == 2 && !h.Connected && h.Age >= Fighter.FinisherTime) Slam(false); break;
             case Move.Heavy: if (!h.Connected && h.Age >= Fighter.HeavyTime) Slam(true); break;
-            case Move.Pull: if (!h.Connected && h.Age >= Fighter.PullTime) Gather(); break;
             case Move.Punch:
                 if (!h.Connected && h.Age >= (h.ReturnHit ? CounterImpact.Contact : Fighter.PunchTime)) Punch(false);
                 break;
-            case Move.Ultimate: if (!h.Connected && h.Age >= Fighter.UltimateTime) Punch(true); break;
+            case Move.Ultimate:
+                if (!h.Connected) { if (h.Age >= Fighter.UltimateTime) Punch(true); else GatherInhale(dt); }
+                break;
         }
     }
     void Lightning(Mob first)

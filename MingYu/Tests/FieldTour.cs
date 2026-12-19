@@ -25,7 +25,7 @@ public partial class Main
             Vector2 run = new Vector2(1, -.78f).Normalized();
             var motion = tick < 150 ? run : tick is >= 173 and < 191 ? -run : Vector2.Zero;
             var aim = tick < 142 ? run : new Vector2(-1, .48f).Normalized();
-            return new(motion, p + aim * 4.7f, Dodge: tick is 45 or 104, Q: tick == 152, R: tick == 192);
+            return new(motion, p + aim * 4.7f, Dodge: tick is 45 or 104, R: tick == 192);
         }
         if (fieldClip == 2 && tick < 54)
             return new(Vector2.Up, new(0, -4));

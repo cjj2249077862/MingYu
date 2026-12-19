@@ -6,25 +6,22 @@ partial class Hud
 {
     // Advance the wave front and the debris on the simulation clock. A
     // heavy hit must not let the painted wave travel past its next victim.
-    readonly List<(Notice notice, double start)> strikes = new();
+    readonly List<(Notice notice, double start, bool beat)> strikes = new();
     void WeaponEffects()
     {
         if (H.Action == Move.Charge) ChargeLight();
         if (H.Action == Move.Ultimate && !H.Connected) Inhale();
-        if (H.Action == Move.Pull && !H.Connected)
-            Ellipse(H.Target, 3.3f, Jade, .58f * H.Age / Fighter.PullTime, 2);
 
-        foreach (var (n, start) in strikes)
+        foreach (var (notice, start, beat) in strikes)
         {
-            float age = (float)(B.WorldClock - start);
+            var n = notice;
+            float age = (float)((beat ? B.ImpactClock : B.WorldClock) - start);
             float fade = Clamp(1 - age / n.Duration);
             if (fade <= .02f) continue;
             switch (n.Kind)
             {
                 case Effect.SweepHit: HitStreak(n, age, fade); break;
                 case Effect.Fracture: Fracture(n, age, fade); break;
-                case Effect.Tether: DrawTether(n, age, fade); break;
-                case Effect.Gather: Converge(n, age, fade); break;
                 case Effect.Resonance:
                 case Effect.Toll: Resonance(n, age, fade); break;
                 case Effect.Detonate:

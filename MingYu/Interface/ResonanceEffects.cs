@@ -3,59 +3,32 @@ using static System.MathF;
 
 partial class Hud
 {
-    void DrawTether(Notice n, float age, float fade)
-    {
-        var point = n.To;
-        foreach (var e in B.Foes)
-            if (e.Id == n.TargetId) { point = e.Pos; break; }
-        var from = P(n.At, .84f);
-        var to = P(point, 1.12f);
-        var span = to - from;
-        float length = span.Length();
-        if (length < 7) return;
-        var d = span / length;
-        var side = d.Orthogonal();
-        float tension = Clamp(age / .067f);
-        float a = Min(1, 2.4f * fade);
-        DrawLine(from, to, C(n.Tint, .24f * a), 13, true);
-        DrawLine(from, to, C(Ink, a), 5, true);
-        int links = (int)Max(2, Round(length / 15));
-        float r = length / links * .62f;
-        for (int j = 0; j < links; j++)
-        {
-            float t = (j + .5f) / links;
-            var p = from + span * t + side * (Sin(t * PI) * (1 - tension) * 8);
-            if ((j & 1) == 0)
-            {
-                var w = side * 4;
-                DrawPolyline([p - d * r, p + w, p + d * r, p - w, p - d * r], C(0xb1fff5, a), 2.5f, true);
-            }
-            else DrawLine(p - d * r, p + d * r, C(0xffdb79, a), 3, true);
-        }
-        DrawArc(to, 13 + 13 * (1 - tension), 0, Tau, 14, C(n.Tint, a), 3, true);
-        var dash = to.Lerp(from, Clamp(age / .18f));
-        Diamond(dash.X, dash.Y, 6, Cream, a);
-    }
-
-    void Converge(Notice n, float age, float fade)
-    {
-        float r = .2f + n.Radius * Pow(1 - Clamp(age / .218f), 2);
-        if (age < .22f)
-        {
-            Ellipse(n.At, r, n.Tint, fade * .87f, 3);
-            for (int i = 0; i < 11; i++)
-            {
-                var dir = n.To.Rotated(i * Tau / 11);
-                Ray(P(n.At + dir * r, .6f), P(n.At + dir * (r + .71f), .71f), 3, 0xa6faf5, fade);
-            }
-        }
-        else Ellipse(n.At, .45f + 6 * (age - .22f), n.Tint, fade, 4);
-    }
-
     void Inhale()
     {
         float k = Clamp(H.Age / Fighter.UltimateTime);
         var hit = View.BellPixel;
+        // The golden threads follow the enemies that are actually being
+        // dragged by the mechanics, then tighten into the bell at release.
+        foreach (var e in B.Foes)
+        {
+            if (!B.IsInhaled(e) || !e.Alive) continue;
+            var from = P(e.Pos, 1.03f + .07f * Sin(e.Id * 1.7f));
+            var span = hit - from;
+            if (span.LengthSquared() < 90) continue;
+            var side = span.Orthogonal().Normalized();
+            float bend = Sin(k * PI) * Min(24, span.Length() * .13f);
+            var ctrl = from.Lerp(hit, .52f) + side * bend;
+            Vector2 link(float u) => from.Lerp(ctrl, u).Lerp(ctrl.Lerp(hit, u), u);
+            for (int j = 0; j < 3; j++)
+            {
+                float u = (j * .271f + T * 2.9f + e.Id * .113f) % 1;
+                float tail = Max(0, u - .105f);
+                DrawLine(link(tail), link(u), C(0xff9f2f, (.22f + .5f * u) * k), 8 - 4 * u, true);
+                DrawLine(link(tail), link(u), C(0xfff1b6, (.34f + .61f * u) * k), 3.5f - 1.6f * u, true);
+                var head = link(u);
+                Diamond(head.X, head.Y, 4.2f - 2.1f * u, 0xffd36a, k * (.38f + .6f * u));
+            }
+        }
         for (int j = 0; j < 6; j++) Dot(hit.X, hit.Y, 31 + j * 9, 0xffbb32, k * .084f);
         float a = H.Locked.Angle();
         for (int i = 0; i < 18; i++)

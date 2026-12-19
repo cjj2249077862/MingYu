@@ -5,8 +5,8 @@ partial class Hud
 {
     // Align with the bell by the life bar. Leave the bottom-left corner
     // for the practice controls and the upper-left for schools and gifts.
-    const float SkillX = 55, FirstSkillY = 570, SkillPitch = 76, SkillRadius = 29;
-    const float LastSkillY = FirstSkillY + 2 * SkillPitch;
+    internal const float SkillX = 55, FirstSkillY = 612, SkillPitch = 92, SkillRadius = 29;
+    internal const float LastSkillY = FirstSkillY + SkillPitch;
     bool ShowSkillNames => B.Training || Page == Screen.Pause;
 
     // Bearings point to offscreen threats. Ease them around the inner edge
@@ -25,12 +25,15 @@ partial class Hud
     {
         bool counter = H.Counter > 0;
         bool full = H.Energy == 4;
-        Skill(FirstSkillY, "Q", "锁魂", H.CoolQ, 1 - H.CoolQ / Fighter.PullCooldown, false);
+        bool casting = H.Action == Move.Ultimate;
         // A counter can interrupt the normal E cooldown. Show the window
         // instead of an unavailable punch until it expires or is spent.
-        Skill(FirstSkillY + SkillPitch, "E", counter ? "反击" : "震魂", counter ? 0 : H.CoolE,
+        Skill(FirstSkillY, "E", counter ? "反击" : "震魂", counter ? 0 : H.CoolE,
             counter ? H.Counter / Fighter.CounterWindow : 1 - H.CoolE / Fighter.PunchCooldown, counter);
-        Skill(LastSkillY, "R", full ? "归寂" : ShowSkillNames ? $"{H.Energy}/4" : "", 0, H.Energy / 4f, full);
+        // Keep the four arcs lit for the whole cast, not only until the pips
+        // are spent on the input frame.
+        Skill(LastSkillY, "R", casting ? "归寂" : full ? "归寂" : ShowSkillNames ? $"{H.Energy}/4" : "",
+            0, casting ? 1 : H.Energy / 4f, full || casting);
     }
 
     void Skill(float y, string key, string name, float cooldown, float progress, bool lit)
@@ -70,7 +73,6 @@ partial class Hud
         if (cooling)
             Label($"{Max(.1f, cooldown):0.0}", SkillX, y - 1, 21, Cream, 1);
         else if (bell) Insignia(SkillX, y + 1, 20, tint);
-        else if (key == "Q") ChainIcon(center + new Vector2(2, -2), tint);
         else PunchIcon(center, tint);
 
         // Keep the hotkey legible at 720p, even over lamps or hit flashes.
@@ -83,23 +85,6 @@ partial class Hud
             Box(SkillX + 34, y - 14, 42, 28, Black, .76f);
             Label(name, SkillX + 55, y, 17, lit ? Gold : Cream, 1);
         }
-    }
-
-    void ChainIcon(Vector2 center, int tint)
-    {
-        var along = new Vector2(1, -1).Normalized();
-        var side = along.Orthogonal() * 5;
-        for (int i = -1; i <= 1; i += 2)
-        {
-            var p = center + along * (9 * i);
-            var a = p - along * 5;
-            var b = p + along * 5;
-            DrawArc(a, 5, PI * .25f, PI * 1.25f, 12, C(tint), 3.3f, true);
-            DrawArc(b, 5, PI * 1.25f, PI * 2.25f, 12, C(tint), 3.3f, true);
-            DrawLine(a - side, b - side, C(tint), 3.3f, true);
-            DrawLine(a + side, b + side, C(tint), 3.3f, true);
-        }
-        DrawLine(center - along * 10, center + along * 10, C(tint), 3.2f, true);
     }
 
     void PunchIcon(Vector2 center, int tint)

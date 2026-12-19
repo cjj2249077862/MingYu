@@ -17,6 +17,7 @@ sealed partial class Battle
         public int Count, StrikeId;
         public bool Started, Resolved;
         public HashSet<int> Hit = new();
+        public HashSet<int> PropsHit = new();
         public bool Reaches(Mob e, float reach) => e.Pos.DistanceTo(Center) <= reach + e.Radius * .32f;
     }
     readonly List<Pulse> pulses = new();
@@ -24,7 +25,7 @@ sealed partial class Battle
     {
         var h = Player; h.Connected = true;
         bool rebound = !big && h.ReturnHit;
-        float radius = (big ? 7f : 3.5f) * (h.Has(Gift.Wide) ? 1.25f : 1);
+        float radius = big ? UltimateRadius(h) : 3.5f;
         if (rebound)
         {
             // The fist meets the bell now, even when the wave will miss.
@@ -68,12 +69,20 @@ sealed partial class Battle
                     if (counter && h.Has(Gift.Cure)) h.Life = Math.Min(900, h.Life + 30);
                     if (!counter)
                     {
+                        if (big)
+                        {
+                            UltimateImpact.Start();
+                            // A short reverse camera snap at contact, after the
+                            // forward push of the release has mostly settled.
+                            Impulse?.Invoke(-h.Locked * .082f);
+                        }
                         Freeze(big ? .087f : .052f, big ? .194f : .098f);
                         if (big) SoundAt(Sound.Avalanche);
                         else if (e.Mark <= 0) SoundAt(Sound.PulseHit);
                     }
                 }
                 w.Hit.Add(e.Id);
+                if (big) e.ImpactStamp = ImpactClock;
                 bool gold = direct && e.Mark > 0;
                 if (gold) { e.Mark = 0; w.Count++; }
                 if (gold && !counter && h.Arts[Art.Soul] > 0)
@@ -92,15 +101,27 @@ sealed partial class Battle
                 {
                     launch = big ? 1.72f : gold ? 1.17f : .89f;
                     if (gold && w.Count == 1) SoundAt(Sound.MarkBurst);
-                    Fx(gold ? Effect.Detonate : Effect.Burst, e.Pos, launch, gold ? .38f : .27f, 0xffae31, end: direction);
+                    // Twelve bodies now converge around the bell, so full-size
+                    // per-body stars would stack into an unreadable white blob.
+                    // Keep each victim's flash crisp and let their separate
+                    // silhouettes, launched fragments and the one toll ring
+                    // carry the mass of the impact.
+                    Fx(gold ? Effect.Detonate : Effect.Burst, e.Pos, big ? (gold ? .92f : .74f) : launch,
+                        gold ? .38f : .27f, 0xffae31, end: direction);
                 }
                 Deal(e, damage, direction * (big ? 26 : direct ? 13 : 1), direct, gold || counter, counter, launch, w.StrikeId);
                 if (w.Type == WaveKind.Echo && h.Has(Gift.Return)) e.Mark = 4;
             }
+            foreach (var prop in Breakables)
+            {
+                if (!prop.Alive || w.PropsHit.Contains(prop.Index) || w.Center.DistanceTo(prop.Pos) > reach + prop.Radius * .78f) continue;
+                w.PropsHit.Add(prop.Index);
+                HitBreakable(prop, w.Power, prop.Pos - w.Center);
+            }
             if (counter) ResolveCounter(w);
             if (w.Age >= w.Travel)
             {
-                if (big && w.Count >= 4 && h.Has(Gift.Choir)) h.CoolQ = 0;
+                if (big && w.Count >= 4 && h.Has(Gift.Choir)) h.CoolE = 0;
                 if (w.Souls != null) StartSong(w.Souls);
                 pulses.RemoveAt(i);
             }

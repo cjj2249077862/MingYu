@@ -8,7 +8,7 @@ public partial class Main
     bool combatMovie;
     int take, tick, movieFrame;
     static readonly (int frames, int hits, int kills)[] Shots =
-        [(153, 9, 3), (136, 3, 3), (138, 14, 0), (155, 21, 6), (156, 12, 12)];
+        [(153, 9, 3), (136, 3, 3), (138, 7, 0), (155, 14, 6), (154, 12, 12)];
 
     void CombatShot()
     {
@@ -16,7 +16,10 @@ public partial class Main
         string name = movieFrame switch
         {
             71 => "sweep", 115 => "leap", 233 => "charge", 272 => "slam",
-            356 => "tethers", 394 => "pulse", 549 => "detonate", 714 => "toll", _ => null
+            394 => "pulse", 549 => "detonate",
+            670 => "toll-inhale-start", 680 => "toll-inhale-middle", 687 => "toll-inhale-end",
+            689 => "toll-contact", 690 => "toll-contact-hold", 692 => "toll-contact-fly",
+            696 => "toll-contact-wave", 701 => "toll-contact-out", 714 => "toll", 728 => "toll-fade", _ => null
         };
         if (name != null) TourShot(name);
     }
@@ -31,7 +34,7 @@ public partial class Main
                 if (take == 0) Send(Key.T);
                 Send(take switch { 0 or 1 => Key.Key1, 2 or 3 => Key.Key2, _ => Key.Key3 });
                 if (Page != Screen.Fight || !Fight.Crowd || Fight.Kills != 0 || Fight.Player.Energy != 4 ||
-                    Fight.Player.CoolE > 0 || Fight.Player.CoolQ > 0 || Fight.Player.Gifts.Count != 0)
+                    Fight.Player.CoolE > 0 || Fight.Player.Gifts.Count != 0)
                     throw new Exception("Unclean practice start");
             }
             if (Page != Screen.Fight)
@@ -43,8 +46,8 @@ public partial class Main
             {
                 0 => cmd with { Swing = tick >= 57 && tick < 115 },
                 1 => cmd with { Held = tick >= 31 && tick < 92, Release = tick == 92 },
-                2 => cmd with { Q = tick == 54, E = tick == 83 },
-                3 => cmd with { Q = tick == 54, Swing = tick == 76, E = tick == 97,
+                2 => cmd with { E = tick == 83 },
+                3 => cmd with { Swing = tick == 76, E = tick == 97,
                     Dodge = tick == 135, MoveDir = tick == 135 ? Vector2.Up : Vector2.Zero },
                 _ => cmd with { R = tick == 84 }
             };
@@ -76,7 +79,7 @@ public partial class Main
     void VerifyCrowdShortcuts()
     {
         Send(Key.T);
-        if (Fight.Field.Site != Site.Bridgehead || Fight.Field.Width != 36) throw new Exception("T did not open the bridgehead");
+        if (Fight.Field.Site != Site.Bridgehead || !Fight.Field.Expanded || Fight.Field.Width <= 36) throw new Exception("T did not open the bridgehead");
         Send(Key.Key4);
         if (Fight.Formation != CrowdDrill.Compact || !Fight.Field.Fixed || Fight.Waves != 4 || Fight.Doors.Count != 6)
             throw new Exception("Old floor not available");

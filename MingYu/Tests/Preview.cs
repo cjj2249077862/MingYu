@@ -13,6 +13,13 @@ public partial class Main
             GetWindow().Borderless = true;
             GetWindow().Size = new Vector2I(1920,1080);
         }
+        if (args.Contains("--qa-king-rush"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            if (args[^1] != "--qa-king-rush") previewPath = args[^1];
+            kingRushShow = true;
+            return;
+        }
         if (args.Contains("--qa-duels"))
         {
             RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
@@ -38,6 +45,21 @@ public partial class Main
         {
             RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
             pressure = new(this, args.Contains("--quick"));
+            return;
+        }
+        if (args.Contains("--qa-world") || args.Contains("--qa-streets"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            previewPath = args[^1];
+            streetMovie = args.Contains("--qa-streets");
+            worldMovie = true;
+            return;
+        }
+        if (args.Contains("--qa-break"))
+        {
+            RenderingServer.ViewportSetUpdateMode(GetViewport().GetViewportRid(), RenderingServer.ViewportUpdateMode.Always);
+            previewPath = args[^1];
+            breakMovie = true;
             return;
         }
         if (args.Contains("--qa-market"))

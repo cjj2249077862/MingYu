@@ -2,7 +2,7 @@ using Godot;
 using System;
 using System.Linq;
 
-enum Screen { Title, Fight, Pick, Path, Pause, Abandon, Win, Death, PracticeDone, Guide, Schools, Night, Summit }
+enum Screen { Title, Fight, Pick, Path, Pause, Abandon, Win, Death, PracticeDone, Guide, Schools, Night, Summit, Reward }
 enum Choice { None, Start, Crowd, Duel, Exit, Resume, Leave, Confirm, Sound, Shake, Numbers, Menu, First, Second, Third, Reroll, Guide,
     Trial, Original, TrainSoul, TrainOrbit, TrainMountain, Night, Again, EnterTemple, NextSchool }
 
@@ -17,6 +17,7 @@ public partial class Main : Node3D
     internal bool Reroll;
     internal float Timer, RoomIntro, PageAge;
     internal SoundBank Sounds;
+    internal ExpeditionRun Journey;
     Random rng;
     readonly Controls controls = new();
     bool exiting;
@@ -52,6 +53,7 @@ public partial class Main : Node3D
     }
     void Title()
     {
+        Journey = null;
         View.Clear(); Hud.Reset(); Fight = BuildFight(); Fight.Begin(Rooms.Finale); Fight.Doors.Clear();
         Fight.Player.Pos = new(-1.48f, 2.04f);
         Fight.Player.Face = new Vector2(.91f, -.4f);
@@ -82,6 +84,7 @@ public partial class Main : Node3D
     {
         var b = Fight;
         if (b.Training) { SetPage(Screen.PracticeDone); return; }
+        if (b.InExpedition) { CompleteJourney(); return; }
         bool win = b.Stage == Rooms.Finale;
         Prefs.Record(b, win);
         if (win) { SetPage(Screen.Win); Sounds.Trigger(Sound.Victory); return; }
@@ -129,7 +132,10 @@ public partial class Main : Node3D
             case Choice.Menu: Title(); return;
             case Choice.Resume: SetPage(Fight.Cleared && Fight.Stage == Rooms.Stairs ? Screen.Summit : Screen.Fight); return;
             case Choice.Leave: SetPage(Screen.Abandon); return;
-            case Choice.Confirm: Prefs.Record(Fight); Title(); return;
+            case Choice.Confirm:
+                if (Journey != null) Prefs.RecordExpedition(Journey, Fight.Player);
+                else Prefs.Record(Fight);
+                Title(); return;
             case Choice.Sound: Prefs.Mute = !Prefs.Mute; Prefs.Save(); break;
             case Choice.Shake: Prefs.Shake = !Prefs.Shake; Prefs.Save(); break;
             case Choice.Numbers: Prefs.Numbers = !Prefs.Numbers; Prefs.Save(); break;
@@ -140,6 +146,7 @@ public partial class Main : Node3D
             case Choice.Second:
             case Choice.Third:
                 int slot = choice - Choice.First;
+                if (Page == Screen.Reward) { TakeJourneyReward(slot); return; }
                 if (Page == Screen.Night) { BeginNight(slot); return; }
                 if (Page == Screen.Schools) { StartArt(Disciplines.Schools[slot], ChoosingTrial); return; }
                 if (PageAge < .24f) return;
@@ -179,7 +186,7 @@ public partial class Main : Node3D
                 return;
             }
             if (NightKey(k) || ArtKey(k)) return;
-            if (Page is Screen.Pick or Screen.Path or Screen.Schools)
+            if (Page is Screen.Pick or Screen.Path or Screen.Schools or Screen.Reward)
             {
                 Select(k switch { Key.Key1 => Choice.First, Key.Key2 => Choice.Second, Key.Key3 => Choice.Third, Key.Tab => Choice.Reroll, _ => Choice.None }); return;
             }
@@ -188,6 +195,11 @@ public partial class Main : Node3D
                 var drill = k == Key.Key2 ? DuelDrill.Marked : k == Key.Key3 ? DuelDrill.Break : DuelDrill.Standard;
                 Begin(Rooms.Finale, practice: true, fresh: true, drill: drill);
                 return;
+            }
+            if (Page == Screen.Fight && k == Key.Enter && JourneyWalking)
+            {
+                int at = JourneyExitAt(Fight.Player.Pos);
+                if (at >= 0) { EnterJourneyExit(at); return; }
             }
             if (Page is Screen.Fight or Screen.PracticeDone && Fight.Crowd && k is Key.Key1 or Key.Key2 or Key.Key3 or Key.Key4 or Key.T)
             {
@@ -226,8 +238,23 @@ public partial class Main : Node3D
     void StepGame(float dt, Command cmd)
     {
         Fight.Step(dt, cmd);
-        if (Fight.Player.Life == 0) { Prefs.Record(Fight); SetPage(Screen.Death); Sounds.Trigger(Sound.Lose); }
-        else if (Fight.Cleared) Complete();
+        if (Fight.Player.Life == 0)
+        {
+            if (Journey != null) Prefs.RecordExpedition(Journey, Fight.Player);
+            else Prefs.Record(Fight);
+            SetPage(Screen.Death); Sounds.Trigger(Sound.Lose);
+        }
+        else if (Fight.Cleared)
+        {
+            if (Fight.InExpedition)
+            {
+                if (Journey?.Finished == true) return;
+                if (Journey?.RewardPending == true) return;
+                if (Journey == null || Journey.Offers.Length == 0) Complete();
+                else StepJourney(dt);
+            }
+            else Complete();
+        }
     }
     public override void _Process(double delta)
     {
@@ -236,7 +263,10 @@ public partial class Main : Node3D
         if (pressure != null && pressure.Measure()) { Shutdown(); return; }
         if (lionShot >= 0) { LionStudy(); return; }
         if (guardShot >= 0) { GuardStudy(); return; }
+        if (worldMovie) { WorldTour(); if (exiting) return; }
+        if (breakMovie) { BreakTour(); if (exiting) return; }
         if (duelMovie) { DuelTour(); if (exiting) return; }
+        if (kingRushShow) { KingRushShowcase(); if (exiting) return; return; }
         if (combatMovie) { CombatTour(); if (exiting) return; }
         if (artMovie) { ArtTour(); if (exiting) return; }
         if (fieldMovie) { FieldTour(); if (exiting) return; }
@@ -247,7 +277,7 @@ public partial class Main : Node3D
         {
             Timer += dt;
             if (Page == Screen.Fight) RoomIntro = Math.Max(0, RoomIntro - dt);
-            Hud.UpdateFx(dt, Fight.SlowMotion.Rate);
+            Hud.UpdateFx(dt, Fight.WorldRate);
         }
         else dt = 0;
         View.Draw(Fight, Timer, dt, Page is Screen.Title or Screen.Guide, Prefs.Shake);

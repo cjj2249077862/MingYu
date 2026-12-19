@@ -12,16 +12,18 @@ sealed partial class Battle
         Dec(ref e.Recoil, dt);
         e.Moving = false;
         if (e.Lamp || Play != null && Play.Holds(e)) return;
-        e.Pos = Bounds(e.Pos + e.Kick * dt); e.Kick *= Exp(-7f * dt);
+        e.Pos = MoveBody(e.Pos, e.Kick * dt, e.Radius); e.Kick *= Exp(-7f * dt);
         if (e.Stagger > 0 || e.SpawnTime > 0) return;
         float lastClock = e.Clock;
         Dec(ref e.Clock, dt);
+        TickAwakened(e, dt);
         var to = h.Pos - e.Pos; var d = Dir(to, e.Face); float distance = to.Length();
         switch (e.Intent)
         {
             case Intent.Track:
                 e.Face = d;
                 float reach = e.Kind switch { Role.King => 4.45f, Role.Caster => 9.3f, Role.Blade => 1.44f, Role.Elite => 3.47f, Role.Weaver => 2.73f, _ => 3.08f };
+                if (e.Boss) reach = AwakenedReach(e, reach);
                 if (Approach(e, d, distance, reach, dt)) break;
                 if (e.Clock <= 0)
                 {
@@ -71,6 +73,7 @@ sealed partial class Battle
     void Prepare(Mob e, Vector2 d, bool follow)
     {
         e.Next = false;
+        if (e.Boss && e.Mind != null) { PrepareAwakened(e, d, follow); return; }
         e.Attack = e.Kind switch
         {
             Role.Blade or Role.Weaver => Strike.Slash,
@@ -103,24 +106,48 @@ sealed partial class Battle
     }
     void Impact(Mob e)
     {
+        if (e.Attack == Strike.Rain && e.Mind != null)
+        {
+            // The storm's damage is resolved per falling sword in
+            // TickRainSwords. The cast itself never strikes the hero.
+            e.Mind.RainActive = false;
+            e.Intent = Intent.Impact; e.Clock = .16f;
+            return;
+        }
         bool floor = !e.Guardable;
         // Move the damage point into the original strike animation without
         // extending the interval to the next attack.
         e.Intent = Intent.Impact;
         e.Clock = floor ? .16f : .16f - GuardState.Travel;
         if (floor) Fx(Effect.Ring, e.Place, e.AttackDist, .37f, 0xff5965);
+        else if (e.Attack == Strike.Rush && e.Mind != null)
+            Fx(Effect.RushSlash, e.Place, e.AttackDist, .32f, 0xffd36d, "", e.Aim);
+        else if (e.Attack == Strike.Verdict && e.Mind != null)
+            Fx(Effect.VerdictSlash, e.Place, e.AttackDist, .36f, 0xffd36d, "", e.Aim);
         else Fx(Effect.Slash, e.Place, e.AttackDist, .23f, 0xff7754, "", e.Aim);
-        if (e.Tough) { SoundAt(Sound.Stab); Shake?.Invoke(.085f); }
-        if (!e.Covers(Player.Pos)) return;
-        int amount = e.Attack switch
+        if (e.Tough)
         {
-            Strike.Slash => e.Kind == Role.Weaver ? 96 : 60,
-            Strike.Hex => 75,
-            Strike.Thrust => 110,
-            Strike.Quake => 180,
-            Strike.Follow => e.Boss ? 120 : 140,
-            _ => 150
-        };
-        Hurt(e, e.Bound ? amount * 5 / 4 : amount, !floor);
+            SoundAt(e.Attack switch { Strike.Rush => Sound.Dash, Strike.Verdict => Sound.Slam, _ => Sound.Stab });
+            Shake?.Invoke(e.Attack == Strike.Verdict ? .15f : e.Attack == Strike.Rush ? .115f : .085f);
+        }
+        if (e.Covers(Player.Pos))
+        {
+            int amount = e.Attack switch
+            {
+                Strike.Slash => e.Kind == Role.Weaver ? 96 : 60,
+                Strike.Hex => 75,
+                Strike.Thrust => 110,
+                Strike.Quake => 180,
+                Strike.Follow => e.Boss ? 120 : 140,
+                Strike.Rush => 130,
+                Strike.Verdict => 180,
+                _ => 150
+            };
+            Hurt(e, e.Bound ? amount * 5 / 4 : amount, !floor);
+        }
+        // Audio echo of the seal that just moved on from the opening blade:
+        // silent if that opening blow broke the stance, killed the owner, or
+        // ended the fight. Presentation only; Next and the clock are untouched.
+        if (e.Next && e.Alive && Player.Life > 0) SoundAt(Sound.ChainWarning);
     }
 }

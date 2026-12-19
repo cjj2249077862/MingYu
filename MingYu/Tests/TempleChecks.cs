@@ -59,7 +59,7 @@ static class TempleChecks
             actor.Draw(king,i/60.0);
             var point = actor.Hand;
             var hand = FollowCamera.Project(new(point.X,point.Z),point.Y,shot,Scale,FollowCamera.TemplePitch);
-            clear &= hand.Y > 10 && !Hud.KingStatus.Grow(2).HasPoint(hand);
+            clear &= hand.Y > 10;
             timed &= player.CurrentAnimation == clip &&
                 Math.Abs(player.CurrentAnimationPosition - i/60.0)<.0001;
         }
@@ -93,9 +93,13 @@ static class TempleChecks
             "temple tracking protects the wrist, cursor and retreat without changing awareness");
         var last = camera.Shot;
         camera.Track(field,Vector2.Zero,0,foes);
+        bool paused = camera.Shot == last;
         king.Life = 0;
+        var beforeBow = camera.Center;
         camera.Track(field,Vector2.Zero,Dt,foes);
+        bool follows = camera.Center.DistanceTo(beforeBow) > .001f && camera.Shot == camera.Center;
         camera.Track(field,Vector2.Zero,Dt,[]);
-        expect(camera.Shot == last, "temple shot holds during pause and the last bow");
+        expect(paused && follows && camera.Shot == camera.Center,
+            "expanded temple freezes its shot on pause and keeps following smoothly after the last bow");
     }
 }

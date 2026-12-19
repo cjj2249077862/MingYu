@@ -12,6 +12,7 @@ import recoil
 import choreography as play
 import judgment
 import dethroned
+import edict
 
 
 @dataclass
@@ -71,7 +72,11 @@ def tracks(role):
             Take('Kneel',60,lambda f:dethroned.kneel(p,f/60)),
             Take('Rise',19,partial(dethroned.rise,p)),
             Take('LastBow',31,partial(dethroned.last_bow,p))
-        ]+[c for c in injuries(p,role) if c.name in ('SweepL','SweepR','Crush','Struck','Shock')]
+        ]+[c for c in injuries(p,role) if c.name in ('SweepL','SweepR','Crush','Struck','Shock')]+[
+            Take('Rush',96,partial(edict.rush,p),48,42),
+            Take('Verdict',126,partial(edict.verdict,p),60,54),
+            Take('Rain',180,partial(edict.rain,p),92)
+        ]
     if role=='Weaver':
         return walking(role,p)+[Take('Cut',94,partial(play.cut_silk,p),59,53),
                                 Take('Exchange',86,partial(play.exchange,p),59,46),
@@ -90,8 +95,10 @@ def bake_motion(rig,solver,clip):
     action.use_fake_user=True
     action.slots.new('OBJECT',rig.name)
     if clip.contact:
-        for label,f in [('Release',clip.launch),('Contact',clip.contact)]:
-            action.pose_markers.new(label).frame=f
+        # An unblockable cast has only a Contact apex; no Release marker.
+        if clip.launch:
+            action.pose_markers.new('Release').frame=clip.launch
+        action.pose_markers.new('Contact').frame=clip.contact
     tracks={n:[] for n in solver.axes if n!='Root' and not n.startswith('Grip')}
     travel=[]
     offsets={name:[] for name in tracks if name in ('Weapon','Wheel') or name.startswith('Ray')}

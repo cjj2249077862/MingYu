@@ -28,12 +28,37 @@ static class Autoplay
         }
         return away != Vector2.Zero;
     }
+    public static bool RainEscape(Battle b, out Vector2 away, out float timer)
+    {
+        away = Vector2.Zero;
+        timer = 1f;
+        foreach (var sword in b.RainSwords)
+        {
+            if (sword.Landed) continue;
+            Vector2 gap = b.Player.Pos - sword.Target;
+            float reach = sword.Radius + .34f;
+            if (gap.Length() >= reach) continue;
+            if (gap.LengthSquared() < .0001f) gap = Vector2.FromAngle(sword.Order * 2.4f + .7f);
+            away += gap.Normalized() * (reach - gap.Length() + .45f);
+            timer = MathF.Min(timer, sword.Timer);
+        }
+        return away.LengthSquared() > .0001f;
+    }
     public static Command Decide(Battle b, bool parry = true)
     {
         var h = b.Player;
         var nearest = Target(b);
         if (CutDanger(b, out var escape)) return new(escape, h.Pos + escape, Dodge: b.Play.Remaining < .29f);
-        if (nearest == null) return new((Vector2.Zero - h.Pos).LimitLength(1), Vector2.Up);
+        if (nearest == null)
+        {
+            if (b.InExpedition && !b.Cleared)
+            {
+                Vector2 post = b.JourneyNextStation;
+                if (post.DistanceSquaredTo(h.Pos) > .5f * .5f)
+                    return new(b.Guide(h.Pos, post, Battle.Dir(post - h.Pos, Vector2.Up)), post);
+            }
+            return new((Vector2.Zero - h.Pos).LimitLength(1), Vector2.Up);
+        }
         var danger = b.Foes.Where(e => e.Guardable && e.TimeToHit < b.SlowMotion.WorldAhead(.116f) &&
             e.Pos.DistanceTo(h.Pos) < e.AttackDist).MinBy(e => e.TimeToHit);
         var q = b.Foes.FirstOrDefault(e => e.Intent == Intent.Wind && e.Attack is Strike.Quake or Strike.Hex
@@ -42,12 +67,13 @@ static class Autoplay
         var dir = Battle.Dir(target.Pos - h.Pos, Vector2.Right);
         float distance = target.Pos.DistanceTo(h.Pos);
         bool avoid = q != null && q.Clock < .58f;
-        var motion = avoid ? Battle.Dir(h.Pos - q.Place, -dir) : distance > 2f ? dir : Vector2.Zero;
-        bool guard = parry && danger != null && !avoid;
-        bool attack = !guard && !avoid && distance < 3.2f;
+        var step = b.Guide(h.Pos, target.Pos, dir);
+        bool avoidRain = RainEscape(b, out var rainEscape, out float rainTimer);
+        var motion = avoidRain ? Battle.Dir(rainEscape, -dir) : avoid ? Battle.Dir(h.Pos - q.Place, -dir) : distance > 2f ? step : Vector2.Zero;
+        bool guard = parry && danger != null && !avoid && !avoidRain;
+        bool attack = !guard && !avoid && !avoidRain && distance < 3.2f;
         bool punch = attack && (h.Counter > 0 || h.CoolE <= 0 && target.Mark > 0);
-        bool pull = !avoid && !guard && h.CoolQ <= 0 && distance > 3.8f && target.Light;
-        return new(motion, target.Pos, attack, Dodge: avoid && q.Clock < .11f, Guard: guard, Q: pull, E: punch, R: attack && h.Energy == 4 && !punch);
+        return new(motion, target.Pos, attack, Dodge: avoidRain ? rainTimer < .18f : avoid && q.Clock < .11f, Guard: guard, E: punch, R: attack && h.Energy == 4 && !punch);
     }
     public static void Route(int path)
     {

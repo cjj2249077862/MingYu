@@ -13,9 +13,9 @@
 | Blade、Pike、Caster | `garments.py`、`visages.py`、`armsmith.py` | `drill.py` 的横切、直刺和引符 |
 | Elite | `captain.py` | `choreography.py` 的突刺和回扫 |
 | Weaver | `opera.py` | `choreography.py` 的扇斩、换位和断弦 |
-| King | `regalia.py`、`lotus.py` | `judgment.py` 的一二阶段攻势、`dethroned.py` 的弹开、破势与倒地 |
+| King | `regalia.py`、`lotus.py` | `judgment.py` 的攻势、`dethroned.py` 的弹开、破势与倒地，`edict.py` 的 Rush、Verdict、Rain |
 
-`forge.py` 提供几何构件与材质。共用的待机、步态和受击在 `patrol.py`、`recoil.py`。`specter.py` 负责骨骼与解算，`takes.py` 根据逐帧姿势烘焙 Action。部分基础几何、四肢解算与导出设置复用 [Lion](../Lion/) 下的模块。
+`forge.py` 提供几何构件与材质。共用的待机、步态和受击在 `patrol.py`、`recoil.py`。`specter.py` 负责骨骼与解算，`takes.py` 根据逐帧姿势烘焙 Action。`edict.py` 只在 `judgment.py` 的既有姿势之外新增半血招：Rush 是低位拧身蓄势后的斜撩横斩，Verdict 从 Follow 第 39 帧的收势惯性接起重斩，Rain 是竖剑定身、金轮外张的不可格挡施法。部分基础几何、四肢解算与导出设置复用 [Lion](../Lion/) 下的模块。
 
 ## 重建与复验
 
@@ -34,7 +34,7 @@ $blender = 'D:\coder\soft\blender\blender.exe'
 & $blender -b --factory-startup --disable-autoexec -t 4 --python-exit-code 1 --python .\tools\Blender\Guardians\blade_clearance.py
 ```
 
-[剑刃检查](blade_clearance.py)在 Blender 里逐帧读取蒙皮后的模型，比较剑刃、衣甲、飘带和轮片的几何表面，跳过与手掌接触的握柄和护手。0.1.13 的天王有 26 段动作，共 1,708 帧。这个检查针对 Blender 烘焙动作。游戏中的过渡混合、运行时金轮旋转还需在 Godot 里看。
+[剑刃检查](blade_clearance.py)在 Blender 里逐帧读取蒙皮后的模型，比较剑刃、衣甲、飘带和轮片的几何表面，跳过与手掌接触的握柄和护手。加入三段新招后天王有 29 段动作，共 2,113 帧；可传入暂存的 `King.blend` 路径在发布前预检，默认仍检查已发布工程。这个检查针对 Blender 烘焙动作。游戏中的过渡混合、运行时金轮旋转还需在 Godot 里看。
 
 导出只选角色集合，排除摄影棚、相机与灯光。手动导出可以调用 [build_lion.py](../Lion/build_lion.py) 的 `export` 函数，传入以 `01` 开头的角色集合与目标路径。请保留活动顶点色 `Enamel`、UV 层 `Finish`、法线、骨架、权重和每个 Action 的完整时间范围。游戏材质读取顶点色和表面编号。棚拍材质只供检查。
 
@@ -55,10 +55,15 @@ $blender = 'D:\coder\soft\blender\blender.exe'
 | 天王 Follow | 29 | 35 | 84 |
 | 天王 Quake / LowQuake | 77 | 84 | 143 |
 | 天王 Break / Buckle | 14 | 18 | 18 |
+| 天王 Rush | 42 | 48 | 96 |
+| 天王 Verdict | 54 | 60 | 126 |
+| 天王 Rain | — | 92 | 180 |
 
 [GuardMotion.cs](../../../MingYu/Art/GuardMotion.cs) 按前摇、武器飞行、命中与恢复时间选帧。[StageMotion.cs](../../../MingYu/Art/StageMotion.cs) 用戏台的实际进度决定手势和取消。[RoyalMotion.cs](../../../MingYu/Art/RoyalMotion.cs) 管理半血切换、金轮和起身。破势第 18 帧转为持续跪地，最后 19 帧起身。
 
 **贴墙蓄力**　天王起手点的世界坐标 `Z < -3.7` 时，正劈、二连斩首刀和震地改用 `Low` 版本。正劈先把剑横在肩侧，震地时屈膝。使用 `Mob.Place` 锁定的起手点选动作，受到推力或镜头移动都不会中途换动作。回斩和所有命中帧共用原来的判定。
+
+**半血后新招**　三段新动作全部由 `edict.py` 逐帧生成，根骨固定，没有 `Low` 变体。`Rush` 共 97 帧（1.600 s），从普通守势起手，收招回势；`Verdict` 共 127 帧（2.100 s），第 0 帧与 `Follow` 第 39 帧的骨骼姿态完全相同，收招回半血守势；`Rain` 共 181 帧（3.000 s），从半血守势竖剑、引轮、号令并缓慢收势。`Rain` 不可格挡，只有位于施法顶点的 `Contact` 标记，不写 `Release` 标记；`audit.py` 按 `Take.launch` 是否存在分别核对两种标记约定。
 
 **取景**　[TempleFrame.cs](../../../MingYu/Art/TempleFrame.cs) 给天王对练设置固定机位，正式关按双方脚下位置给上沿留出空间。战斗系统沿用原来的 `FollowCamera.Center`。改动取景后运行 [TempleChecks](../../../MingYu/Tests/TempleChecks.cs)，核对固定场地、跟随、光标反投影、抬剑和退场。
 

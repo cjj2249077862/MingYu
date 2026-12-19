@@ -26,50 +26,53 @@ static partial class FieldChecks
 
     static void Edges(Action<bool, string> expect)
     {
-        bool inside = true, visible = true, angled = true;
+        bool inside = true, moving = true, solids = true;
         foreach (var (stage, hard) in Routes)
         {
             var f = Battlefield.For(stage, hard);
-            var outline = f.Outline();
-            foreach (var p in outline) inside &= Close(p, f.Limit(p));
-            foreach (var dir in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right,
-                new Vector2(1, -1), new Vector2(-1, -1), new Vector2(1, 1), new Vector2(-1, 1) })
+            var plan = f.Plan;
+            bool stageInside = plan != null && f.Expanded && Close(f.Limit(plan.Center), plan.Center);
+            foreach (var r in plan.Rects) stageInside &= plan.Contains(r.Center);
+            foreach (var e in plan.Edges)
+                stageInside &= plan.Contains(e.Center) && Abs(e.Outward.Length() - 1f) < .0001f;
+            foreach (var w in plan.Walls)
+                solids &= !plan.Free(w.Center, .2f) && !f.Free(w.Center, .2f);
+            foreach (var p in plan.Pillars) solids &= !plan.Free(p.Pos, .2f);
+            var b = new Battle(91);
+            b.Begin(stage, hard);
+            var dirs = new[] { Vector2.Right, Vector2.Down, Vector2.Left, Vector2.Up,
+                new Vector2(1, -1).Normalized(), new Vector2(-1, 1).Normalized() };
+            for (int i = 0; i < 420 && b.Player.Life > 0 && !b.Cleared; i++)
             {
-                var b = Empty(stage, hard);
-                var rig = new FollowCamera();
-                var edge = f.Limit(dir * 80);
-                inside &= Close(f.Limit(edge), edge) && Abs(edge.X) <= f.X && Abs(edge.Y) <= f.Z;
-                angled &= Abs(edge.X) + Abs(edge.Y) <= f.X + f.Z - f.Cut + .0001f;
-                for (int i = 0; i < 240; i++)
-                {
-                    b.Step(Dt, new(dir, dir * 50, Dodge: i % 74 == 0));
-                    inside &= Close(b.Field.Limit(b.Player.Pos), b.Player.Pos);
-                    rig.Track(f, f.Limit(dir * (i * .13f)), Dt);
-                }
-                var pixel = FollowCamera.Project(edge, 0, rig.Center, 1600 / FollowCamera.Width);
-                visible &= pixel.X is > 210 and < 1390 && pixel.Y is > 191 and < 702;
+                var dir = dirs[(i / 70) % dirs.Length];
+                b.Step(Dt, new Command(dir, b.Player.Pos + dir * 6f, Dodge: i % 61 == 0, Guard: i % 43 == 0));
+                moving &= b.FreePosition(b.Player.Pos, Battle.BodyRadius) && plan.Contains(b.Player.Pos);
             }
+            moving &= b.Player.Pos.X >= plan.MinX - .001f && b.Player.Pos.X <= plan.MaxX + .001f &&
+                b.Player.Pos.Y >= plan.MinY - .001f && b.Player.Pos.Y <= plan.MaxY + .001f;
+            if (!stageInside || !moving) GD.PrintErr($"MAP edge debug {stage}/{hard}: inside={stageInside} moving={moving} player={b.Player.Pos} life={b.Player.Life} cleared={b.Cleared}");
+            inside &= stageInside;
         }
-        expect(inside && angled, "all ten field outlines, running, dashes and clipped corners share one boundary");
-        expect(visible, "settled camera leaves HUD-safe space for the player in every corner");
-        var bridge = Empty();
-        for (int i = 0; i < 120; i++)
-            bridge.Step(Dt, new(Vector2.Up, Vector2.Up * 16, Dodge: i == 0 || i == 21));
-        expect(bridge.Player.Pos.Y < -11.95f && bridge.Camera.Center.Y < -6.7f, "two dashes and running cross the old north wall");
-        bridge.Step(Dt, new(Vector2.Zero, new(0, -80), Q: true));
-        expect(Close(bridge.Player.Target, new(0, -12)), "Q aim clamps to the visible bridge rim");
-        bridge.Foes[0].Pos = new(17, 10);
-        bridge.Foes[0].Kick = new(70, 80);
-        bridge.Step(Dt, new());
-        expect(Close(bridge.Foes[0].Pos, bridge.Bounds(bridge.Foes[0].Pos)), "knockback cannot escape a sloping corner");
+        expect(inside && moving, "all ten multi-rectangle outlines keep running, dashing and guarding on free ground");
+        expect(solids, "walls and pillars are excluded from free space and cannot be aimed onto");
+        bool clamped = true;
+        foreach (var (stage, hard) in Routes)
+        {
+            var f = Battlefield.For(stage, hard);
+            var far = f.Limit(new Vector2(500, -500));
+            clamped &= f.Plan.Contains(far) && f.Plan.Free(far, 0);
+            foreach (var w in f.Plan.Walls) clamped &= f.Plan.Free(f.Limit(w.Center), 0);
+        }
+        expect(clamped, "defensive position clamping returns a walkable point outside walls and pillars");
     }
 
     static void Follow(Action<bool, string> expect)
     {
         var f = Battlefield.For(Rooms.Siege, false);
         var rig = new FollowCamera();
-        rig.Track(f, new(1, -.8f), 1);
-        expect(rig.Center == Home, "short melee steps leave the camera at rest");
+        rig.Track(f, new(1, -.8f), Dt);
+        expect(rig.Center.DistanceTo(Home) < .001f && rig.Shot == rig.Center,
+            "short melee steps leave the expanded hall's camera at rest");
         var remote = new Vector2(13, 10);
         rig.Track(f, remote, Dt);
         bool smooth = rig.Center.X > 0 && rig.Center.X < 2;
@@ -77,17 +80,23 @@ static partial class FieldChecks
         {
             var prev = rig.Center;
             rig.Track(f, remote, Dt);
-            smooth &= prev.X <= rig.Center.X && prev.Y <= rig.Center.Y;
+            smooth &= prev.X <= rig.Center.X + .00001f && prev.Y <= rig.Center.Y + .00001f;
         }
         var end = rig.Center;
-        rig.Track(f, new(18, 12), 1);
-        expect(smooth && Close(rig.Center, end), "camera follows smoothly then stops at its rails");
+        var expected = f.Plan.Center + new Vector2(10.75f, 7.37f);
+        bool reached = end.DistanceTo(expected) < .03f;
+        for (int i = 0; i < 180; i++) rig.Track(f, new Vector2(900, 700), Dt);
+        var rails = f.Plan.Center + new Vector2(f.Plan.Width * .5f - 8.75f, f.Plan.Depth * .5f - 5.05f + Home.Y);
+        expect(smooth && reached && rig.Center.DistanceTo(rails) < .03f,
+            "expanded camera eases smoothly to the follow target and stops at its rails");
         var beforePause = rig.Center;
         rig.Track(f, -remote, 0);
         expect(rig.Center == beforePause, "paused follow does not move");
         var fixedCam = new FollowCamera();
         fixedCam.Track(Battlefield.Small, remote, 4);
         expect(fixedCam.Center == Home, "original field keeps the fixed camera");
+        expect(FollowCamera.Width > 27.8f && FollowCamera.Pitch > 50f * PI / 180f &&
+            FollowCamera.TemplePitch > PI / 4, "campaign camera pulls back slightly and lifts above the old pitch");
         bool invert = true, zoom = true;
         foreach (var point in new[] { -remote, Vector2.Zero, new Vector2(8, 4), remote })
             foreach (var z in new[] { 0, .012f, .05f, .075f })
@@ -113,46 +122,41 @@ static partial class FieldChecks
     static void Framing(Action<bool,string> expect)
     {
         float scale = 1600 / FollowCamera.Width;
-        var b = Empty(1);
-        var f = b.Field;
-        var hero = new Vector2(0,1.1f);
-        var camera = b.Camera;
-        var entry = FollowCamera.Project(hero,0,camera.Shot,scale);
-        var sill = FollowCamera.Project(new(0,-f.Z),0,camera.Shot,scale);
-        expect(entry.Y is > 570 and < 702 && sill.Y is > 160 and < 306,
-            "opening shopfront and hero both fit in the combat view");
-        var guard = b.Foes[0];
-        bool smooth = true;
-        guard.Pos = new(15,8);
-        for (int j=0; j<108; j++)
-        {
-            var before = camera.Shot;
-            guard.Pos = new(15-j*.061f,8-j*.03f);
-            camera.Track(f,hero,Dt,b.Foes);
-            smooth &= Abs(camera.Shot.Y - before.Y) <= .22f;
-        }
-        var target = FollowCamera.Project(guard.Pos,0,camera.Shot,scale);
-        expect(smooth && target.Y < 824 && Close(camera.Center, Home),
-            "a side entrance eases into frame without shifting combat awareness");
-        var still = camera.Shot;
-        camera.Track(f,Vector2.Up*8,0,b.Foes);
-        expect(Close(still,camera.Shot), "frozen combat also freezes the visible shot");
-        bool safe = true;
+        var camera = new FollowCamera();
+        bool safe = true, smooth = true, aligned = true;
         foreach (var route in Routes)
         {
             var field = Battlefield.For(route.stage, route.hard);
+            var plan = field.Plan;
             camera.Reset(field);
-            float pitch = route.stage==Rooms.Finale ? FollowCamera.TemplePitch : FollowCamera.Pitch;
-            for (int i=0; i<650; i++)
+            float pitch = route.stage == Rooms.Finale ? FollowCamera.TemplePitch : FollowCamera.Pitch;
+            var stops = plan.Posts.Prepend(new Vector2(0, 1.1f)).ToArray();
+            for (int k = 0; k < stops.Length; k++)
             {
-                var pos = field.Limit(new Vector2(3, Max(-175,Min(0,112-i))*.11f + Max(0,i-287)*.11f));
-                camera.Track(field,pos,Dt);
-                var pixel = FollowCamera.Project(pos,0,camera.Shot,scale,pitch);
-                safe &= pixel.Y is > 120 and < 711 &&
-                    Close(pos,FollowCamera.Ground(pixel,camera.Shot,scale,pitch));
+                var from = k == 0 ? stops[0] : stops[k - 1];
+                for (int step = 1; step <= 42; step++)
+                {
+                    var pos = from.Lerp(stops[k], step / 42f);
+                    var before = camera.Center;
+                    camera.Track(field, pos, Dt);
+                    smooth &= camera.Shot == camera.Center;
+                    var pixel = FollowCamera.Project(pos, 0, camera.Shot, scale, pitch);
+                    safe &= pixel.X is > 90 and < 1510 && pixel.Y is > 88 and < 828;
+                    aligned &= pos.DistanceTo(FollowCamera.Ground(pixel, camera.Shot, scale, pitch)) < .001f;
+                    if (pixel.X is <= 90 or >= 1510 || pixel.Y is <= 88 or >= 828)
+                        GD.PrintErr($"MAP frame debug {route.stage}/{route.hard} pos={pos} center={camera.Center} pixel={pixel}");
+                }
             }
         }
-        expect(safe,"all routes keep the hero and cursor aligned when crossing the near rail");
+        expect(safe && smooth, "expanded routes keep the hero inside the visible safe area while the camera follows smoothly");
+        expect(aligned, "ground projection and cursor unprojection stay inverse across every expanded route");
+        var actual = new Battle(43);
+        actual.Begin(1);
+        actual.Camera.Track(actual.Field, actual.Player.Pos, .35f);
+        var heroPixel = FollowCamera.Project(actual.Player.Pos, 0, actual.Camera.Shot, scale);
+        expect(actual.Field.Expanded && actual.Camera.Center == actual.Camera.Shot &&
+            heroPixel.X is > 500 and < 1100 && heroPixel.Y is > 480 and < 760,
+            "opening hall frames the hero near the middle with room for the surrounding street");
         camera.Reset(Battlefield.Dojo);
         var fixedShot = camera.Shot;
         camera.Track(Battlefield.Dojo, new(0,6), 1);
@@ -182,10 +186,11 @@ static partial class FieldChecks
         foreach (bool captions in new[] { false, true })
         {
             var previous = new Vector2(34, 119);
+            int top = (int)MathF.Ceiling(Hud.FirstSkillY - 56), bottomRail = (int)MathF.Floor(Hud.LastSkillY + 56);
             for (int y = 119; y <= 790; y++)
             {
                 var tip = Hud.ClearSkillBar(new Vector2(34, y), captions);
-                if (y >= 518 && y <= 774) clear &= tip.X >= (captions ? 151 : 107);
+                if (y >= top && y <= bottomRail) clear &= tip.X >= (captions ? 151 : 107);
                 if (y < 430) clear &= tip.X == 34;
                 stable &= tip.Y == y && Abs(tip.X - previous.X) < 4;
                 previous = tip;

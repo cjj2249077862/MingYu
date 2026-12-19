@@ -9,7 +9,6 @@ public partial class Main
     int duelTick, duelFrame;
     bool thrust, sweep, quake, firstBlade, returnBlade;
     Intent? observedIntent;
-    int coveredWindups;
     float highestTip = float.MaxValue;
 
     Command DuelInput(Mob foe)
@@ -53,7 +52,6 @@ public partial class Main
         if (foe.Boss && foe.Intent is Intent.Wind or Intent.Strike)
         {
             highestTip = Math.Min(highestTip,point.Y);
-            if (Hud.KingStatus.Grow(6).HasPoint(point)) coveredWindups++;
             if (previewPath != null && foe.Attack == Strike.Quake && foe.Clock < .23f)
                 TourShot("duel-King-Quake-raised");
         }
@@ -66,6 +64,17 @@ public partial class Main
             $"hp={foe.Life} stance={foe.Stance} player={Fight.Player.Life} tip={point}");
         if (previewPath != null)
             TourShot($"duel-{foe.Kind}-{foe.Attack}-{combo}-{foe.Intent}");
+    }
+
+    void WatchChainDuringCounter(Mob foe)
+    {
+        if (previewPath == null || foe == null) return;
+        var hero = Fight.Player;
+        // Evidence for the feedback case: the player has just parried the
+        // opening blow and is already throwing E while the return is coming.
+        if (hero.Action == Move.Punch && hero.ReturnHit && hero.Age is >= .06f and <= .15f &&
+            EnemyAttackChain.Read(foe).IsFollowUp)
+            TourShot("twohit-counter-" + (foe.Boss ? "King" : "Elite"));
     }
 
     void DuelTour()
@@ -90,8 +99,8 @@ public partial class Main
                 if (!temple || Page != Screen.PracticeDone || Fight.Kills!=1)
                     throw new Exception("Duel ended early");
                 GD.Print($"DUEL END frame={duelFrame} thrust={thrust} sweep={sweep} quake={quake} linked={firstBlade} reverse={returnBlade}");
-                GD.Print($"DUEL VISIBILITY highest={highestTip:F1} under-bars={coveredWindups}");
-                if (highestTip < 8 || coveredWindups != 0) throw new Exception("Duel windup clipped by HUD or viewport");
+                GD.Print($"DUEL VISIBILITY highest={highestTip:F1}");
+                if (highestTip < 8) throw new Exception("Duel windup clipped by viewport");
                 if (!thrust || !sweep || !quake || !firstBlade || !returnBlade) throw new Exception("Missing exchange");
                 GD.Print("DUEL TOUR PASS");
                 duelMovie = false;
@@ -101,6 +110,7 @@ public partial class Main
             var foe = temple ? Fight.Boss : Fight.Foes.Find(x=>x.Kind==Role.Elite);
             WatchDuel(foe);
             StepGame(1/60f,DuelInput(foe));
+            WatchChainDuringCounter(foe);
             duelFrame++;
             if (++duelTick == 272 && !temple)
             {

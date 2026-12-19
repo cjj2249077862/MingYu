@@ -1,12 +1,14 @@
 # Run from PowerShell. Only the staging copy is imported, exported and branded.
 param(
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.13',
-    [string]$Editor = 'D:\coder\soft\godot\Godot_v4.7.2_mono_console.exe'
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.4.2',
+    [string]$Editor = 'D:\coder\soft\godot\Godot_v4.7.2_mono_console.exe',
+    # Optional frozen source tree, for rebuilding a release while development continues.
+    [string]$Source = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $cache = Join-Path $root 'output/runtime-check/release-cache'
-$source = Join-Path $root 'MingYu'
+$source = if ($Source) { (Resolve-Path -LiteralPath $Source).Path } else { Join-Path $root 'MingYu' }
 $project = Join-Path $cache ('job-' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '/project')
 $job = Split-Path -Parent $project
 $publish = Join-Path $root 'output/playtest'
@@ -42,6 +44,8 @@ foreach ($folder in 'Art','Audio','Combat','Interface','Run','Tests') {
 Copy-Item -LiteralPath (Join-Path $source 'Art/Market') -Destination (Join-Path $project 'Art/Market') -Recurse
 Copy-Item -LiteralPath (Join-Path $source 'Art/Lion') -Destination (Join-Path $project 'Art/Lion') -Recurse
 Copy-Item -LiteralPath (Join-Path $source 'Art/Guardians') -Destination (Join-Path $project 'Art/Guardians') -Recurse
+Copy-Item -LiteralPath (Join-Path $source 'Art/FieldProps') -Destination (Join-Path $project 'Art/FieldProps') -Recurse
+Copy-Item -LiteralPath (Join-Path $source 'Art/FieldStructures') -Destination (Join-Path $project 'Art/FieldStructures') -Recurse
 foreach ($name in 'Main.cs','Main.tscn','MingYu.csproj') {
     Copy-Item -LiteralPath (Join-Path $source $name) -Destination $project
 }
@@ -114,6 +118,26 @@ $unwanted = Get-ChildItem -LiteralPath $release -Recurse -File -Force |
     Where-Object { $_.Extension -match '^\.(cs|pdb|csproj|sln|gd|log|cfg|ps1|config)$' -or $_.Name -eq 'GodotSharpEditor.dll' }
 if ($unwanted) { throw "Unexpected development files: $($unwanted.Name)" }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($release, $zip, [IO.Compression.CompressionLevel]::Optimal, $true, $utf8)
+# Keep the default UTF-8 entry-name encoding. Passing UTF8Encoding(false) wrote
+# UTF-8 bytes without setting the ZIP UTF-8 name flag (bit 11), so some Windows
+# extraction tools displayed the Chinese folder and file names as mojibake.
+[IO.Compression.ZipFile]::CreateFromDirectory($release, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
+$archive = [IO.Compression.ZipFile]::OpenRead($zip)
+try {
+    $expectedEntries = @{}
+    foreach ($file in Get-ChildItem -LiteralPath $release -Recurse -File -Force) {
+        $relative = $file.FullName.Substring($release.TrimEnd('\').Length + 1)
+        $expectedEntries["$title $Version\$relative"] = $file.Length
+    }
+    if ($archive.Entries.Count -ne $expectedEntries.Count) {
+        throw "ZIP entry count mismatch: $($archive.Entries.Count) instead of $($expectedEntries.Count)"
+    }
+    foreach ($entry in $archive.Entries) {
+        if (!$expectedEntries.ContainsKey($entry.FullName)) { throw "ZIP entry name mismatch: $($entry.FullName)" }
+        if ($entry.Length -ne $expectedEntries[$entry.FullName]) { throw "ZIP entry length mismatch: $($entry.FullName)" }
+    }
+} finally {
+    $archive.Dispose()
+}
 Get-Item -LiteralPath $zip | Select-Object FullName, Length
 Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Format-List

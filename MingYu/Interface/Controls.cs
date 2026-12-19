@@ -4,10 +4,10 @@ sealed class Controls
 {
     // Replays feed the same event buffer without polling the user's desktop.
     public bool Replay { get; set; }
-    bool dash, q, e, r, guardPressed, pressed, released, locked, drum;
+    bool dash, e, r, guardPressed, pressed, released, locked, drum;
     public void Reset()
     {
-        drum = dash = q = e = r = guardPressed = pressed = released = false;
+        drum = dash = e = r = guardPressed = pressed = released = false;
         locked = !Replay && Input.IsMouseButtonPressed(MouseButton.Left);
     }
     public void Read(InputEvent input)
@@ -24,7 +24,6 @@ sealed class Controls
                 case Key.Shift: case Key.Space: dash = true; break;
                 case Key.F: guardPressed = true; break;
                 case Key.G: drum = true; break;
-                case Key.Q: q = true; break;
                 case Key.E: e = true; break;
                 case Key.R: r = true; break;
             }
@@ -37,8 +36,8 @@ sealed class Controls
         bool left = !Replay && Input.IsMouseButtonPressed(MouseButton.Left);
         if (!left) locked = false;
         var cmd = new Command(d, cursor, pressed || (!locked && left),
-          !Replay && Input.IsMouseButtonPressed(MouseButton.Right), released, dash, Down(Key.F) > 0, q, e, r, guardPressed, drum);
-        drum = dash = q = e = r = guardPressed = pressed = released = false;
+          !Replay && Input.IsMouseButtonPressed(MouseButton.Right), released, dash, Down(Key.F) > 0, e, r, guardPressed, drum);
+        drum = dash = e = r = guardPressed = pressed = released = false;
         return cmd;
     }
 }

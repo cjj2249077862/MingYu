@@ -7,8 +7,10 @@ using static System.MathF;
 // the base frame. Impulse, tremor and counter zoom are applied independently.
 sealed class FollowCamera
 {
-    public const float Pitch = 50f * PI / 180f, Width = 27.8f;
-    public const float TemplePitch = PI / 4;
+    // Release 0.2 lifts the view a few degrees and pulls back about 6%, keeping
+    // silhouettes, gate arrows and telegraphs legible across the larger halls.
+    public const float Pitch = 54f * PI / 180f, Width = 29.6f;
+    public const float TemplePitch = 48f * PI / 180f;
     static readonly Vector2 Home = new(0, -.48f);
     public Vector2 Center { get; private set; } = Home;
     // Keep the simulation's awareness rectangle independent from the shot.
@@ -27,6 +29,7 @@ sealed class FollowCamera
         Center = Home;
         templeEntered = false;
         if (field.Site == Site.OldTemple) { Shot = TempleFrame.Drill; return; }
+        if (field.Expanded) { Shot = Home; return; }
         Shot = new(0, Max(field.Site == Site.Stairway ? -3.56f : -4.24f, NorthLimit(field.Site)));
     }
 
@@ -50,6 +53,28 @@ sealed class FollowCamera
         System.Collections.Generic.IReadOnlyList<Mob> enemies = null)
     {
         if (field.Fixed || dt <= 0) return;
+        if (field.Expanded)
+        {
+            var plan = field.Plan;
+            float midX = plan.Center.X, midY = plan.Center.Y;
+            float limitX = Max(0, plan.Width * .5f - 8.75f), limitY = Max(0, plan.Depth * .5f - 5.05f);
+            Vector2 goal = new(
+                midX + FollowAxis(focus.X - midX, 1.55f, limitX),
+                midY + FollowAxis(focus.Y - midY, 1.45f, limitY) + Home.Y);
+            Center = Center.Lerp(goal, 1 - Exp(-10.6f * dt));
+            if (Center.DistanceSquaredTo(goal) < .000001f) Center = goal;
+            if (field.Site == Site.Sanctuary && enemies != null)
+            {
+                foreach (var e in enemies)
+                {
+                    if (!e.Boss || !e.Alive) continue;
+                    Shot = TempleFrame.Focus(Center, Shot, focus, e.Pos, dt);
+                    return;
+                }
+            }
+            Shot = Center;
+            return;
+        }
         Vector2 target = new(FollowAxis(focus.X, 1.55f, field.X - 8.75f),
             FollowAxis(focus.Y, 1.45f, field.Z - 5.05f) + Home.Y);
         Center = Center.Lerp(target, 1 - Exp(-10.6f * dt));

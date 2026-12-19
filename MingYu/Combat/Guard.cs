@@ -51,7 +51,7 @@ sealed class GuardState
     {
         Move.Free or Move.Charge or Move.Swing => true,
         Move.Heavy => h.Age >= .15f,
-        Move.Pull or Move.Punch => h.Connected,
+        Move.Punch => h.Connected,
         _ => false
     };
 

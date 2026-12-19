@@ -43,6 +43,18 @@ sealed partial class Battle
             Deal(e, h.Chain == 0 ? 86 : 100, axis * 3.25f, launch: .52f, strikeId: h.StrikeId);
             Register(e);
         }
+        foreach (var prop in Breakables)
+        {
+            if (!prop.Alive) continue;
+            int key = -1 - prop.Index;
+            if (h.Touched.Contains(key)) continue;
+            var d = prop.Pos - h.Pos;
+            float dist = d.Length();
+            if (dist > 3.04f + prop.Radius || Abs(h.Locked.AngleTo(d)) > 1.8f) continue;
+            if (dist > 1.32f && Abs(h.Locked.AngleTo(d) - h.SweepAngle) > .57f) continue;
+            h.Touched.Add(key);
+            HitBreakable(prop, h.Chain == 0 ? 86 : 100, Dir(d, h.Locked).Rotated(h.Hand * 1.05f));
+        }
     }
 
     void Slam(bool charged)
@@ -76,6 +88,7 @@ sealed partial class Battle
             }
             if (charged) h.Connected = true; else Register(e);
         }
+        HitPropsCircle(at, radius, (charged ? (int)Round(120 + 120 * power) : 144) + (rank > 0 ? 80 : 0));
         if (h.Connected)
         {
             Freeze(full ? .078f : charged ? .043f + .022f * power : .065f, .105f * force);
@@ -84,27 +97,4 @@ sealed partial class Battle
         h.Connected = true;
     }
 
-    void Gather()
-    {
-        var h = Player; h.Connected = true;
-        int count = 0;
-        foreach (var e in Foes.OrderBy(e => e.Pos.DistanceSquaredTo(h.Target)))
-        {
-            if (!e.Alive || e.Pos.DistanceTo(h.Target) > 3.3f) continue;
-            if (e.Light && count < 6)
-            {
-                count++;
-                Effects?.Invoke(new(Effect.Tether, h.Target, e.Pos, 1, .355f, 0x7bf9ec, TargetId: e.Id));
-                e.Kick = (h.Target - e.Pos) * 6.1f; e.Stagger = .48f; e.Intent = Intent.Track;
-            }
-            Deal(e, 30, Vector2.Zero, strikeId: h.StrikeId);
-        }
-        Fx(Effect.Gather, h.Target, 3.3f, .42f, 0x61e3ed, end: h.Locked);
-        if (count > 0)
-        {
-            SoundAt(Sound.Clasp);
-            Impulse?.Invoke(-h.Locked * (.067f + count * .012f));
-        }
-        if (h.Has(Gift.Magnet)) pulses.Add(new(h.Target, 3.3f, .31f, 0, 90, WaveKind.Magnet));
-    }
 }

@@ -31,13 +31,13 @@ public partial class Main
         if (site == Site.LanternRow && t < 108)
             return new(Vector2.Right, h.Pos + Vector2.Right * 4, Dodge: t == 24, Swing: t > 67);
         if (site == Site.AgainstFlow && t < 105)
-            return new(new(-1, -.85f), aim, Dodge: t == 43, Q: t == 84);
+            return new(new(-1, -.85f), aim, Dodge: t == 43);
         if (site == Site.Playhouse && t < 82)
             return new(new(-1, -.72f), aim, Held: t is > 19 and < 79, Release: t == 79);
         if (site == Site.SpiritMarket && t < 78)
             return new(new(1, -.88f), aim, Dodge: t == 29, Swing: t > 58);
         if (site == Site.Stairway && t < 110)
-            return new(Vector2.Up, new(0, -15), Dodge: t == 35, Q: t == 92);
+            return new(Vector2.Up, new(0, -15), Dodge: t == 35);
         if (site is Site.SealedCourt or Site.Bridgehead or Site.Causeway && t < 101)
             return new(Vector2.Up, new(0, -15), Dodge: t == 32, Held: t is >= 49 and < 99, Release: t == 99);
         return Autoplay.Decide(Fight);

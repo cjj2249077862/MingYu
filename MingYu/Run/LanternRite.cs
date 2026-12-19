@@ -6,7 +6,7 @@ sealed class LanternRite
 {
     public const int Limit = 12;
     public const float Blast = 5.6f;
-    public static readonly Vector2[] Shrines = [new(-10.4f, .64f), new(0, -4.42f), new(10.4f, .64f)];
+    public static readonly Vector2[] Shrines = [new(-19f, 7f), new(0, 12f), new(19f, 7f)];
     public readonly List<Mob> Sources = new();
     public int Broken, Calls;
     public float Delay = 2.54f;
@@ -19,9 +19,11 @@ sealed partial class Battle
         int i = 0;
         foreach (var p in LanternRite.Shrines)
             Foes.Add(new(groups[0][i++], p, ++serial) { SpawnTime = 0 });
-        foreach (var offset in new Vector2[] { new(-6.5f, -2), new(6.5f, -2), new(-8.5f, 4.3f), new(8.5f, 4.3f),
-                     new(-2.56f, -4), new(2.56f, -4) })
-            Doors.Add((offset, groups[0][i++]));
+        for (int j = 0; j < 6; j++)
+        {
+            var role = groups[0][i++];
+            Doors.Add((ExpandedGatePoint(j, 0, 6, role), role));
+        }
         SpawnIn = .5f;
     }
 

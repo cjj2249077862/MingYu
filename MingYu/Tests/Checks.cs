@@ -90,18 +90,49 @@ static class Checks
     {
         try
         {
+            if (OS.GetCmdlineUserArgs().Contains("--qa-paths"))
+            {
+                ExpeditionChecks.Run(Expect);
+                ExpeditionRoutes.Run(Expect);
+                GD.Print("MINGYU paths checks failed: " + failures);
+                main.GetTree().Quit(failures > 0 ? 1 : 0);
+                return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--qa-pace"))
+            {
+                PaceChecks.Run(Expect);
+                GD.Print("MINGYU pace checks failed: " + failures);
+                main.GetTree().Quit(failures > 0 ? 1 : 0);
+                return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--qa-boss"))
+            {
+                BossDanceChecks.Run(Expect);
+                GD.Print("MINGYU boss checks failed: " + failures);
+                main.GetTree().Quit(failures > 0 ? 1 : 0);
+                return;
+            }
             FightTests();
+            MapChecks.Run(Expect);
+            MapPlayChecks.Run(Expect);
             LionChecks.Run(main, Expect);
             GuardChecks.Run(main, Expect);
             ParryChecks.Run(Expect);
             CounterTimeChecks.Run(Expect);
             ImpactChecks.Run(Expect);
             WeaponChecks.Run(Expect);
+            UltimateBeatChecks.Run(Expect);
             WeaponChecks.Arts(Expect);
             FieldChecks.Run(Expect);
             NightChecks.Run(Expect);
+            ExpeditionChecks.Run(Expect);
+            PaceChecks.Run(Expect);
+            BossHudChecks.Run(Expect);
+            ComboCueChecks.Run(Expect);
+            BossDanceChecks.Run(Expect);
             Cards();
             ArtRoutes.Run(Expect);
+            ExpeditionRoutes.Run(Expect);
             for (int i = 0; i < 8; i++) try { Autoplay.Route(i); } catch (Exception e) { Expect(false, e.Message); }
         }
         catch (Exception e) { Expect(false, e.ToString()); }

@@ -17,8 +17,6 @@ readonly record struct LionClip(string Name, float Time, float Blend, bool LeftG
                 return Timed("Finisher", h, Fighter.FinisherTime, 16, 31);
             case Move.Swing:
                 return new(h.Chain == 0 ? "SweepOut" : "SweepBack", age, .042f);
-            case Move.Pull:
-                return Timed("Pull", h, Fighter.PullTime, 9, 19);
             case Move.Charge:
                 return h.Full ? new("FullCharge", (age - Fighter.ChargeTime) % .8f, .025f)
                     : new("Charge", h.Charge, .046f);

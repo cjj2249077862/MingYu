@@ -53,7 +53,7 @@ partial class Hud
         bool trial = Game.ChoosingTrial;
         Label(trial ? "流派试炼" : "择法出征", 800, 91, 58, Cream, 1, true);
         Label(trial ? "五阶起步    ·    同一座桥，四波围攻    ·    不计入纪录" :
-            "选一门起手    ·    前四站各修一阶，可专精或混搭", 800, 161, 23, Gold, 1);
+            "选一门一阶起手    ·    精英房可修新流派或精进    ·    每房只取一项", 800, 161, 23, Gold, 1);
         foreach (var a in Disciplines.Schools)
         {
             int i = (int)a - 1, tint = Disciplines.Tint(a);
@@ -79,8 +79,7 @@ partial class Hud
             Line(x + 38, 616, x + 374, 616, tint, 1, .42f);
             Label($"{i + 1}      " + (trial ? "试炼" : "出征"), cx, 656, 24, over ? Cream : tint, 1);
         }
-        if (!trial) Button(Choice.Original, "原式出征    0", 480, 762, 293, 57, false, 20);
-        Button(Choice.Menu, "返回    Esc", trial ? 654 : 827, 762, 293, 57, false, 20);
+        Button(Choice.Menu, "返回    Esc", 654, 762, 293, 57, false, 20);
     }
 
     void SchoolBook()

@@ -65,7 +65,8 @@ sealed partial class Battle
         {
             int j = army.InWave++;
             var role = group[j];
-            Doors.Add((army.Landing(Field, j, role), role));
+            var at = Field.Expanded ? ExpandedGatePoint(j, army.Number + 2, group.Length, role) : army.Landing(Field, j, role);
+            Doors.Add((at, role));
             army.Sent++;
         }
         ClearGates();

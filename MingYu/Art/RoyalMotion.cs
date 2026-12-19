@@ -33,6 +33,9 @@ sealed class RoyalMotion
         bool low = foe.Place.Y < -3.7f;
         return foe.Attack switch
         {
+            Strike.Rush => new("Rush",42,48,96),
+            Strike.Verdict => new("Verdict",54,60,126),
+            Strike.Rain => new("Rain",92,92,180),
             Strike.Quake => new(low ? "LowQuake" : "Quake",77,84,143),
             Strike.Follow => new("Follow",29,35,84),
             _ when foe.Next => new(low ? "LowDouble" : "Double",60,66,111),
@@ -64,11 +67,12 @@ sealed class RoyalMotion
         float target = foe.Life <= foe.Health*.5f ? 1 : 0;
         heat = previous<0 ? target : Mathf.MoveToward(heat,target,dt*2.6f);
         previous = now;
-        float rate = foe.Intent==Intent.Broken ? .036f : .176f+.473f*heat;
+        bool storm = foe.Intent == Intent.Wind && foe.Attack == Strike.Rain;
+        float rate = foe.Intent==Intent.Broken ? .036f : (.176f+.473f*heat) * (storm ? 2.4f : 1f);
         if (!foe.Alive) rate = 2;
         spin = (spin+rate*dt)%Tau;
         rig.SetBonePoseRotation(rotor,(rest*new Quaternion(Vector3.Up,spin)).Normalized());
-        float radius = 1+.124f*heat+.086f*reaction.Fracture+.046f*reaction.Recoil;
+        float radius = 1+.124f*heat+.086f*reaction.Fracture+.046f*reaction.Recoil + (storm ? .07f : 0f);
         rig.SetBonePoseScale(rotor,Vector3.One*radius);
         StreetLight.Crown(heat);
     }

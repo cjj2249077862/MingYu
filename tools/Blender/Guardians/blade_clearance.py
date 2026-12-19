@@ -1,11 +1,14 @@
 """Check the baked king's cutting edge against his costume and crown, in Blender."""
 from pathlib import Path
+import sys
 import bpy
 from mathutils.bvhtree import BVHTree
 
 
-def inspect():
-    source = Path(__file__).resolve().parents[3] / 'art-source/ghost-market/King.blend'
+def inspect(source=None):
+    # Default is the published project. An optional path after `--` checks a
+    # staged build before it is allowed to replace the published asset.
+    source = Path(source) if source else Path(__file__).resolve().parents[3] / 'art-source/ghost-market/King.blend'
     bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False, use_scripts=False)
     rig = bpy.data.objects['King']
     body, halo, sword = [bpy.data.objects[n] for n in ('Costume', 'Halo', 'Implement')]
@@ -40,4 +43,5 @@ def inspect():
 
 
 if __name__ == '__main__':
-    inspect()
+    args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+    inspect(args[0] if args else None)

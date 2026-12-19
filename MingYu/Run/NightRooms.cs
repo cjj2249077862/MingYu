@@ -35,6 +35,7 @@ sealed partial class Battle
 
     void ScheduleNext(float dt)
     {
+        if (InExpedition) { ScheduleJourney(); return; }
         if (Assault != null) { AdvanceStairs(dt); return; }
         if (Doors.Count != 0) return;
         if (Lamps != null) { InviteGhosts(dt); return; }
@@ -51,6 +52,27 @@ sealed partial class Battle
     void CallActors(bool first)
     {
         var group = groups[Wave];
+        if (Field.Expanded && Field.Site == Site.Playhouse)
+        {
+            if (first)
+            {
+                // The opening tableau stays in the main hall where it reads on
+                // entry. Later curtain calls emerge from the far galleries and
+                // the pit via the distributed field posts.
+                Vector2[] opening =
+                [
+                    new(0, -4.85f), new(-8f, -3.3f), new(8f, -3.3f), new(-10.4f, 3f), new(10.4f, 3f),
+                    new(-6.4f, 7.4f), new(6.4f, 7.4f)
+                ];
+                for (int i = 0; i < group.Length; i++) Doors.Add((opening[i], group[i]));
+            }
+            else
+                for (int i = 0; i < group.Length; i++)
+                    Doors.Add((ExpandedGatePoint(i, Wave + 1, group.Length, group[i]), group[i]));
+            SpawnIn = first ? .48f : 1.24f;
+            ClearGates();
+            return;
+        }
         Vector2[] marks = first
             ? [new(0, -5.44f), new(-3.9f, -2.45f), new(3.9f, -2.45f), new(-7, -3.5f), new(7, -3.5f),
                new(-5.5f, 2.35f), new(5.5f, 2.35f)]

@@ -99,4 +99,5 @@ static partial class NightChecks
         b.Step(Dt, new());
         expect(pending && b.Doors.Count == 0 && b.Wave == 2, "killing the master after warning cancels pending reinforcements");
     }
+
 }

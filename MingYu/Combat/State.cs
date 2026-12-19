@@ -2,24 +2,24 @@ using Godot;
 using System;
 using System.Collections.Generic;
 
-enum Move { Free, Swing, Heavy, Charge, Pull, Punch, Ultimate, Dash, Guard }
+enum Move { Free, Swing, Heavy, Charge, Punch, Ultimate, Dash, Guard }
 enum Intent { Track, Wind, Strike, Impact, Rest, Broken }
-enum Strike { Slash, Thrust, Hex, Cleave, Quake, Follow }
+enum Strike { Slash, Thrust, Hex, Cleave, Quake, Follow, Rush, Verdict, Rain }
 enum Effect { Hit, Ring, Smash, Dash, Damage, Text, Bolt, Defend, Slash, Warning, Bell, Sparks, Rebound, CounterHit, SwordFall,
-    SweepHit, Fracture, Tether, Gather, Resonance, Toll, Detonate, Burst, Embers,
+    SweepHit, Fracture, Resonance, Toll, Detonate, Burst, Embers,
     SoulPath, SoulRing, SoulFall, Choir, OrbitCut, Tide, Quake, Vortex, Descent,
-    LampBreak, ThreadStep, CutStrings, DrumBeat }
+    LampBreak, ThreadStep, CutStrings, DrumBeat, RushSlash, VerdictSlash }
 enum Sound { Air, Hit, Stab, Ding, Toll, Dash, Hurt, Crack, Select, Thunder, Alert, Victory, Lose, Guard, Parry, Rebound,
     ChainPull, BodyBlow, GoldShatter, CrownBreak, SwordFall,
     SwingOut, SwingBack, Cut, Backhand, Drop, Slam, Charging, ChargeReady, Throw, Hammer, HammerFull,
-    Snare, Clasp, PulseHit, MarkBurst, Inhale, GreatBell, Avalanche,
+    PulseHit, MarkBurst, Inhale, GreatBell, Avalanche,
     SoulLow, SoulMid, SoulHigh, Chorus, OrbitTap, Tide, Rumble, Descent,
-    Glass, Spool, Pluck, Drum, Procession }
+    Glass, Spool, Pluck, Drum, Procession, ChainWarning }
 
 readonly record struct Notice(Effect Kind, Vector2 At, Vector2 To, float Radius, float Duration, int Tint, string Text = "",
     CounterTier Tier = CounterTier.None, bool Marked = false, int TargetId = 0, int StrikeId = 0);
 readonly record struct Command(Vector2 MoveDir, Vector2 Cursor, bool Swing = false, bool Held = false, bool Release = false,
-    bool Dodge = false, bool Guard = false, bool Q = false, bool E = false, bool R = false, bool GuardPressed = false,
+    bool Dodge = false, bool Guard = false, bool E = false, bool R = false, bool GuardPressed = false,
     bool Drum = false);
 
 sealed class Mob
@@ -29,6 +29,9 @@ sealed class Mob
     public readonly int Id;
     public float Life, Mark, Shock, Air, Stagger, Clock, Duration, Recover, Stance = 100, AttackDist, Angle, Walk, SpawnTime, Recoil;
     public float Launch;
+    // World presentation clock at this target's last 万鬼归寂 hit. Presentation
+    // only: a defeated body uses it to sample its slowed launch.
+    public double ImpactStamp = -1;
     public float Sidestep, FootworkCooldown;
     public Vector2 Footwork;
     public int Sequence;
@@ -38,6 +41,7 @@ sealed class Mob
     public Vector2 Pos, Face = Vector2.Down, Kick, Aim, Place;
     public Intent Intent;
     public Strike Attack;
+    public BossMind Mind;
     public bool Boss => Kind == Role.King;
     public bool Elite => Kind is Role.Elite or Role.Weaver;
     public bool Tough => Boss || Elite;
@@ -45,7 +49,7 @@ sealed class Mob
     public bool Bound;
     public bool Light => Kind is Role.Blade or Role.Caster;
     public bool Alive => Life > 0;
-    public bool Guardable => Attack is not (Strike.Quake or Strike.Hex);
+    public bool Guardable => Attack is not (Strike.Quake or Strike.Hex or Strike.Rain);
     public float TimeToHit => Intent switch
     {
         Intent.Wind => Clock + (Guardable ? GuardState.Travel : 0),
@@ -55,15 +59,21 @@ sealed class Mob
     public bool Covers(Vector2 point)
     {
         var to = point - Place;
+        if (Attack == Strike.Rush)
+            return to.Dot(Aim) >= 0 && to.Dot(Aim) <= AttackDist + .1f && MathF.Abs(to.Cross(Aim)) < .72f;
         if (Attack == Strike.Thrust)
             return to.Dot(Aim) >= 0 && to.Dot(Aim) <= AttackDist + .1f && MathF.Abs(to.Cross(Aim)) < .58f;
         return to.Length() <= AttackDist + .08f && (!Guardable || MathF.Abs(Aim.AngleTo(to)) < Angle + .04f);
     }
-    public Mob(Role role, Vector2 p, int id, bool vanguard = false)
+    public Mob(Role role, Vector2 p, int id, bool vanguard = false, float healthScale = 1f)
     {
         Kind = role; Pos = p; Id = id;
         Health = Life = role switch { Role.Blade => vanguard ? 150 : 220, Role.Pike => 480, Role.Caster => 180,
             Role.Elite => 1250, Role.Lantern => 780, Role.Weaver => 3400, _ => 8400 };
+        // Expedition rooms pass a per-depth multiplier so late packs do not
+        // collapse to every rank-five shockwave or charged slam. Legacy rooms,
+        // practices and tests leave it at one and keep their exact values.
+        if (healthScale != 1f) Health = Life = MathF.Max(1f, MathF.Round(Health * healthScale));
         Radius = Boss ? .89f : Lamp ? .74f : Tough ? .59f : .4f;
         Clock = .25f; SpawnTime = .38f; Walk = id * .65f;
     }
@@ -71,13 +81,13 @@ sealed class Mob
 
 sealed class Fighter
 {
-    public const float PunchTime = .20f, UltimateTime = .35f, PullTime = .15f;
+    public const float PunchTime = .20f, UltimateTime = .35f;
     public const float HeavyTime = .22f, FinisherTime = .26f, ChargeTime = .70f;
-    public const float PullCooldown = 6, PunchCooldown = 5, CounterWindow = 1.2f;
-    public Vector2 Pos, Face = Vector2.Up, Locked, Target, DodgeDir;
+    public const float PunchCooldown = 5, CounterWindow = 1.2f;
+    public Vector2 Pos, Face = Vector2.Up, Locked, DodgeDir;
     public int Life = 900, Energy, Chain, Combo, Hits, Best, StrikeId;
     public readonly GuardState Guard = new();
-    public float Stamina = 100, Invincible, Flash, CoolQ, CoolE, Counter, ComboLeft,
+    public float Stamina = 100, Invincible, Flash, CoolE, Counter, ComboLeft,
         Charge, Age, Length, Stride, Next, EnergyRegen, DashCool, Stun;
     public bool Stepping, Connected, ReturnHit;
     public Move Action;
@@ -95,9 +105,9 @@ sealed class Fighter
     public Vector2 Impact => Pos + Locked * .87f;
     public void Enter(Vector2 start)
     {
-        Pos = start; Face = Vector2.Up; Action = Move.Free; Target = Locked = Face;
+        Pos = start; Face = Vector2.Up; Action = Move.Free; Locked = Face;
         Guard.Reset();
-        Flash = Invincible = CoolE = CoolQ = Counter = ComboLeft = Charge = Age = Length = Next = EnergyRegen = DashCool = Stun = 0;
+        Flash = Invincible = CoolE = Counter = ComboLeft = Charge = Age = Length = Next = EnergyRegen = DashCool = Stun = 0;
         Stamina = 100; Combo = Chain = Hits = StrikeId = 0; Stepping = Connected = ReturnHit = false; Touched.Clear();
     }
     public void GiveEnergy() => Energy = Math.Min(4, Energy + 1);

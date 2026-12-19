@@ -9,6 +9,7 @@ internal sealed partial class Arena
     Shapes m = new();
     public readonly List<Vector3> Lights = new();
     public readonly List<Vector3> Steam = new();
+    public readonly List<Node3D> BreakableNodes = new();
     readonly Node3D floor;
     void Shade(float x, float z, float w, float d)
     {
@@ -20,6 +21,11 @@ internal sealed partial class Arena
     public Arena(Node3D parent, Battlefield field)
     {
         floor = parent;
+        if (field.Expanded)
+        {
+            BuildExpandedArena(parent, field);
+            return;
+        }
         if (!field.Fixed)
         {
             BuildField(parent, field);
@@ -205,4 +211,3 @@ internal sealed partial class Arena
         }
     }
 }
-

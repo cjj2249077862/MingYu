@@ -64,8 +64,6 @@ partial class Hud : Node2D
         Box(x - 3, y - 3, w + 6, h + 6, Black, .95f); Frame(x - 3, y - 3, w + 6, h + 6, Gold, .53f, 1);
         Box(x, y, w, h, 0x332b34); Box(x, y, w * Clamp(pct), h, col); Box(x, y, w * Clamp(pct), 2, 0xffefc3, .39f);
     }
-    internal static readonly Rect2 KingStatus = new(874,11,544,35);
-
     void Status()
     {
         if (H.Flash > 0)
@@ -79,7 +77,8 @@ partial class Hud : Node2D
         {
             Diamond(112 + i * 29, 94, 12, Gold); Diamond(112 + i * 29, 94, 10, i < H.Energy ? Gold : Black);
         }
-        if (B.Stage != Rooms.Finale)
+        if (B.InExpedition) JourneyStatus();
+        else if (B.Stage != Rooms.Finale)
         {
             if (B.Stage is Rooms.Fork or Rooms.Stairs)
                 Box(B.Assault != null ? 1276 : 1395, 19, B.Assault != null ? 307 : 188,
@@ -90,23 +89,11 @@ partial class Hud : Node2D
         }
         else
         {
-            // Keep both meters in one shallow strip, clear of the raised hand.
+            // Boss and elite meters are drawn above their models instead.
             Label(Rooms.Label(B.Stage, B.Hard), 1542, 36, 27, Cream, 2, true);
-            if (B.Boss is Mob king)
-            {
-                float x = KingStatus.Position.X + 150;
-                Label("无面天王", x-16, 29, 31, Cream, 2, true);
-                Bar(x, 15, 390, 13, king.Life / king.Health, 0xde3d28);
-                Bar(x, 36, 299, 6, king.Stance / 100, 0xf1ae40);
-                if (king.Intent == Intent.Broken) Label("破势", x+352, 46, 23, Gold, 1, true);
-                else
-                {
-                    Line(x+312, 39, x+381, 39, Gold, 1, .65f);
-                    Diamond(x+386, 39, 4, Gold);
-                }
-            }
         }
-        Box(1556, 29, 21, 36, Red); Label(B.Training ? "试" : B.Stage.ToString(), 1566, 46, 15, Cream, 1);
+        Box(1556, 29, 21, 36, Red);
+        Label(B.Training ? "试" : B.InExpedition ? B.JourneyRoom.Depth.ToString() : B.Stage.ToString(), 1566, 46, 15, Cream, 1);
         if (H.Combo > 1) { Label(H.Combo.ToString(), 1477, 167, 64, Gold, 2, true); Label("连击", 1490, 180, 25, Cream, 0, true); Line(1422, 206, 1422 + 117 * H.ComboLeft / 2.5f, 198, Gold, 3); }
         int index = H.Arts.Active ? ArtStatus() : 0;
         foreach (var gift in H.Gifts) Label("◆  " + Blessings.Name(gift), 26, 135 + index++ * 30, 18, Gold);
@@ -130,7 +117,9 @@ partial class Hud : Node2D
             Label("夜行修习   ·   N 重选   ·   不计纪录", 1570, 850, 18, Gold, 2);
         }
         else if (B.Training) Label("修 习   ·   不计入纪录", 1570, 850, 20, Gold, 2);
-        else if (Page == Screen.Pause) Label($"{B.Stage} / {Rooms.Finale}     ·     斩敌  {B.Kills}     ·     {(int)B.Time / 60:00} : {(int)B.Time % 60:00}", 1566, 850, 20, Cream, 2);
+        else if (Page == Screen.Pause) Label(B.InExpedition
+            ? $"第 {B.JourneyRoom.Depth} / {ExpeditionRun.Floors} 房     ·     斩敌  {B.Kills}     ·     {(int)B.Time / 60:00} : {(int)B.Time % 60:00}"
+            : $"{B.Stage} / {Rooms.Finale}     ·     斩敌  {B.Kills}     ·     {(int)B.Time / 60:00} : {(int)B.Time % 60:00}", 1566, 850, 20, Cream, 2);
         if (Game.RoomIntro > 0 && Page == Screen.Fight && B.Training)
         {
             float f = Clamp(Game.RoomIntro * 2.6f);
@@ -147,7 +136,7 @@ partial class Hud : Node2D
                 string move = B.Formation switch
                 {
                     CrowdDrill.Melee => "按住左键三连击　·　或蓄满右键再松开",
-                    CrowdDrill.Gather => "Q 拉到身前　·　左键上金纹　·　E 引爆",
+                    CrowdDrill.Gather => "左键上金纹　·　E 引爆　·　T 回四波",
                     _ => "等敌人靠近　·　按 R 震飞敌群"
                 };
                 Box(534, 122, 532, 52, Black, f * .73f);
@@ -161,17 +150,18 @@ partial class Hud : Node2D
                 Label("重练第一刀      1  普通      2  金纹      3  破势", 800, 177, 18, Cream, 1, a: f);
             }
         }
+        if (B.InExpedition) { JourneyHints(); return; }
         if (B.Stage is Rooms.Fork or Rooms.Stairs) { NightHints(); return; }
         string hint = B.Stage switch
         {
             3 when B.InTrial => "1 共鸣    2 御钟    3 重钟      Tab 换阶位     V 重选",
             1 when H.Arts.Active => Disciplines.Guide(H.Arts.Last),
             1 => "鼠标指向敌人  ·  按住左键横扫  ·  E 引爆金纹",
-            2 => "Q 聚拢刀鬼  ·  满蓄重击可打断枪刺",
+            2 => "留意枪卫红路  ·  满蓄重击可打断枪刺",
             3 when B.Crowd && B.Formation is CrowdDrill.Waves or CrowdDrill.Compact =>
-                "1  连击    2  聚怪    3  清场      4  旧场    T  桥头",
-            3 when B.Crowd => "1  连击重砸      2  聚怪引爆      3  万鬼归寂      T  四波围攻",
-            3 => "四格回响后按 R 清场  ·  躲出带斜纹的符阵",
+                "1  连击    2  引爆    3  清场      4  旧场    T  桥头",
+            3 when B.Crowd => "1  连击重砸      2  金纹引爆      3  万鬼归寂      T  四波围攻",
+            3 => "四格回响后按 R 吸拢再震飞  ·  躲开带斜纹的符阵",
             4 => "金纹持续四秒  ·  完美格挡可接 E 反击",
             _ => DuelHint()
         };
@@ -197,7 +187,9 @@ partial class Hud : Node2D
         if (Page is Screen.Fight or Screen.Pause)
         {
             PlaceMarkers();
-            CounterLight(); ArtAuras(); WeaponEffects(); DrawNumbers(); NightCues(); Telegraphs(); Feedback(); Bearings(); Status(); GuardCue();
+            CounterLight(); ArtAuras(); WeaponEffects(); DrawNumbers(); NightCues(); RoyalStormCues(); Telegraphs(); Feedback(); Bearings();
+            if (B.InExpedition) JourneyOverlay();
+            AttackChainCues(); Status(); GuardCue();
         }
         if (Page != Screen.Fight) Menus();
     }

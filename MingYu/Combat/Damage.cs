@@ -4,11 +4,11 @@ using static System.MathF;
 
 sealed partial class Battle
 {
-    void Hurt(Mob source, int damage, bool canGuard)
+    void Hurt(Mob source, int damage, bool canGuard, Vector2? impactFrom = null, float invincibility = .48f, float shove = .23f)
     {
         var h = Player;
         if (h.Invincible > 0 || h.Life <= 0) return;
-        Vector2 toward = Dir(source.Pos - h.Pos, h.Face);
+        Vector2 toward = Dir((impactFrom ?? source.Pos) - h.Pos, h.Face);
         bool facing = h.Face.Dot(toward) > .33f;
         if (Training && source.Boss && canGuard) h.Guard.Record(h.Action == Move.Guard, facing);
         if (canGuard && h.Action == Move.Guard && facing)
@@ -21,7 +21,10 @@ sealed partial class Battle
                     0xffcf59, TargetId: source.Id));
                 Fx(Effect.Text, h.Pos, 1, .85f, 0xffdb79, "完美格挡");
                 if (h.Has(Gift.Shatter)) { source.Mark = 4; if (!source.Tough) source.Stagger = .8f; }
-                Break(source, 30);
+                Break(source, source.Boss ? source.Attack switch
+                {
+                    Strike.Verdict => 45, Strike.Rush => 38, _ => 30
+                } : 30);
                 if (source.Tough)
                 {
                     SlowMotion.Start();
@@ -43,8 +46,8 @@ sealed partial class Battle
                 h.Stun = .4f; h.Action = Move.Free; Fx(Effect.Text, h.Pos, 1, .75f, 0xff7952, "失衡");
             }
         }
-        h.Life = Math.Max(0, h.Life - damage); h.Invincible = .48f; h.Flash = .28f; h.Combo = 0;
-        h.Pos = Bounds(h.Pos - toward * .23f);
+        h.Life = Math.Max(0, h.Life - damage); h.Invincible = invincibility; h.Flash = .28f; h.Combo = 0;
+        h.Pos = MoveBody(h.Pos, -toward * shove, BodyRadius);
         Cause = EnemyName(source.Kind);
         Fx(Effect.Damage, h.Pos, 1, .57f, 0xff613d, "−" + damage);
         SoundAt(Sound.Hurt); Shake?.Invoke(.14f);
@@ -53,13 +56,14 @@ sealed partial class Battle
     }
     public static string EnemyName(Role role) => role switch { Role.Pike => "枪卫", Role.Blade => "刀鬼", Role.Caster => "投符鬼",
         Role.Elite => "巡街统领", Role.Weaver => "傀儡戏师", Role.Lantern => "招魂灯塔", _ => "无面天王" };
-    bool Break(Mob e, int amount, bool counter = false)
+    internal bool Break(Mob e, int amount, bool counter = false)
     {
         if (!e.Alive || !e.Boss || e.Intent == Intent.Broken) return false;
         e.Stance = Max(0, e.Stance - amount);
         if (e.Stance > 0) return false;
         e.Intent = Intent.Broken; e.Clock = CounterImpact.BrokenTime; e.Next = false;
         e.CounterBroken = counter;
+        CancelAwakenedCast(e);
         // The E finisher has its own sound and the boss bar already shows the break.
         if (!counter) { Fx(Effect.Text, e.Pos, 1, 1, 0xffd354, "破势"); SoundAt(Sound.Crack); }
         return true;
@@ -87,7 +91,13 @@ sealed partial class Battle
             gold ? 0xffca48 : 0xfff4db, value.ToString(), StrikeId: strikeId));
         if (!e.Alive)
         {
+            // The branching-room exit symbols are born from the last body
+            // that actually died, even when a delayed ring or orbiting bell
+            // delivered the final hit rather than a swing from the hero.
+            LastKillAt = e.Pos;
+            LastKillHeight = e.Tough ? 1.05f : .78f;
             if (e.Lamp) return; // Its collapse is resolved once, after the swing or shockwave.
+            if (e.Boss) CancelAwakenedCast(e);
             if (Assault != null) Assault.Fallen++;
             Kills++;
             if (launch > 0) Fx(Effect.Embers, e.Pos, launch, .49f, 0xffc157, end: Dir(force, e.Face));

@@ -50,33 +50,6 @@ public partial class Main
 
     void VerifySchoolRewards()
     {
-        Send(Key.Enter); Send(Key.Key0);
-        if (Page != Screen.Fight || Fight.Player.Arts.Active || Fight.Training) throw new Exception("Original mode");
-        FinishPracticeRoom();
-        PageAge = 1; Send(Key.Key1);
-        if (Page != Screen.Path || Fight.Player.Arts.Active || Fight.Player.Gifts.Count != 1)
-            throw new Exception("Unwanted school rank in original mode");
-        Title();
-        Send(Key.Enter); Send(Key.Key3);
-        FinishPracticeRoom();
-        if (Page != Screen.Pick || NextArt != Art.Mountain) throw new Exception("Initial school lost");
-        Send(Key.Right); Send(Key.Left); Send(Key.Left);
-        Send(Key.Key1);
-        if (NextArt != Art.Orbit || Fight.Player.Arts.Total != 1 || Fight.Player.Gifts.Count != 0)
-            throw new Exception("Preview spent a rank");
-        PageAge = 1; Send(Key.Key2);
-        if (Page != Screen.Path || Fight.Player.Arts[Art.Orbit] != 1 || Fight.Player.Gifts.Count != 1)
-            throw new Exception("Missing joint reward");
-        PageAge = 1; Send(Key.Key2);
-        FinishPracticeRoom();
-        if (Page != Screen.Pick || !Reroll || NextArt != Art.Orbit) throw new Exception("Elite reward");
-        Send(Key.Left); Send(Key.Tab);
-        if (Reroll || Fight.Player.Arts.Total != 2 || NextArt != Art.Soul) throw new Exception("Reroll changed school");
-        PageAge = 1; Send(Key.Key3);
-        if (Fight.Stage != Rooms.Siege || Fight.Player.Gifts.Count != 2 ||
-            Disciplines.Schools.Any(a => Fight.Player.Arts[a] != 1))
-            throw new Exception("Mixed build missing upgrades");
-        Title();
-        GD.Print("SCHOOLS PASS original / mixed / early click ignored / path / elite reroll / gifts separate");
+        VerifyExpeditionMenus();
     }
 }

@@ -9,13 +9,13 @@ static class CombatSounds
         Sound.SwingOut => .31, Sound.SwingBack => .255, Sound.Cut => .32, Sound.Backhand => .37,
         Sound.Drop => .26, Sound.Slam => .69, Sound.Charging => .7, Sound.ChargeReady => .52,
         Sound.Throw => .22, Sound.Hammer => .65, Sound.HammerFull => 1.35,
-        Sound.Snare => .15, Sound.Clasp => .39, Sound.PulseHit => .32, Sound.MarkBurst => .77,
+        Sound.PulseHit => .32, Sound.MarkBurst => .77,
         Sound.Inhale => .35, Sound.GreatBell => 2.81, Sound.Avalanche => .86, _ => 0
     };
     public static float Level(Sound id) => id switch
     {
-        Sound.SwingOut or Sound.SwingBack or Sound.Drop or Sound.Throw or Sound.Snare => -10,
-        Sound.Clasp or Sound.ChargeReady or Sound.Inhale => -8,
+        Sound.SwingOut or Sound.SwingBack or Sound.Drop or Sound.Throw => -10,
+        Sound.ChargeReady or Sound.Inhale => -8,
         Sound.GreatBell or Sound.PulseHit or Sound.MarkBurst or Sound.Avalanche => -7,
         Sound.HammerFull or Sound.Slam => -4,
         _ => -5
@@ -63,18 +63,18 @@ static class CombatSounds
             Sound.Hammer => Bass(72, 2.12, 17) + .83 * Stone() + .48 * Bronze(194, 6),
             Sound.HammerFull => 1.32 * Bass(52, 2.35, 8.2) + .66 * Bass(107, .85, 16) +
                 Stone() + .71 * Bronze(110, 2.9) + .37 * Tone(57, 3.8, .065),
-            Sound.Snare => .66 * Snap(.003, 895) + .52 * Snap(.035, 1178) + .49 * Snap(.059, 1464) +
-                .43 * Snap(.078, 1730) + Air(.18, 430),
-            Sound.Clasp => .88 * Snap(0, 1865) + .64 * Snap(.021, 1296) + .57 * Snap(.053, 971) +
-                .38 * Snap(.10, 654) + .51 * Air(.178, 350) + .86 * Tone(122, 21, .124),
             Sound.PulseHit => Bass(87, 1.52, 22) + .49 * Bronze(216, 16) + noise * 2 * Exp(-24 * t),
             Sound.MarkBurst => .99 * Bass(79, 2.16, 16) + .74 * Snap(.002, 1552) + .59 * Snap(.023, 2370) +
                 .43 * Snap(.062, 1047) + .36 * Tone(1175, 6) + .27 * Tone(1760, 7, .033),
             Sound.Inhale => Pow(t / .35, 1.32) * (2.2 * noise + .56 * Sin(Tau * (110 * t + 225 * t * t))),
             Sound.GreatBell => .93 * Bronze(98, 1.34) + .41 * Bronze(196, 1.76) + .46 * Tone(49, 1.96) +
                 .34 * Tone(294, 2.18, .102) + Bass(61, 1.8, 15) + .68 * Snap(0, 592),
-            Sound.Avalanche => 1.32 * Bass(49, 2.91, 6) + .74 * Bass(115, 1.32, 17) +
-                1.88 * noise * Exp(-5 * t) + .41 * white * Exp(-18 * t) + .28 * Snap(.069, 847),
+            // Impact layer under 万鬼归寂: a fast sub thump and a hard dry
+            // crack up front, followed by a shorter rolling bronze tail.
+            // The long 2.81s GreatBell stays on the release, not this hit.
+            Sound.Avalanche => 1.46 * Bass(54, 3.3, 7.4) + .83 * Bass(121, 1.2, 16) +
+                2.05 * white * Exp(-72 * t) + .92 * noise * Exp(-12.5 * t) +
+                .38 * Snap(.006, 1084) + .24 * Bronze(147, 7.6) * Exp(-4.2 * t),
             _ => 0
         };
     }

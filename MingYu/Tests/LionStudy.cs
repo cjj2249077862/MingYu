@@ -22,7 +22,6 @@ public partial class Main
         ("wind", -20, 50, Move.Charge, .45f, 0),
         ("charged", 31, 50, Move.Charge, .76f, 0),
         ("smash", -15, 50, Move.Heavy, Fighter.HeavyTime, 0),
-        ("pull", -21, 50, Move.Pull, Fighter.PullTime, 0),
         ("load", 21, 50, Move.Punch, .083f, 1),
         ("punch", 21, 50, Move.Punch, Fighter.PunchTime, 0),
         ("counter", 12, 50, Move.Punch, CounterImpact.Contact, 1),
@@ -50,11 +49,10 @@ public partial class Main
                 h.Enter(Vector2.Zero);
                 h.Face = h.Locked = Vector2.FromAngle(yaw * PI / 180);
                 h.Action = action; h.Age = age;
-                h.Target = h.Face * 3.1f;
                 h.Length = action switch
                 {
                     Move.Swing => phase == 2 ? .52f : .36f, Move.Heavy => .54f,
-                    Move.Pull => .31f, Move.Punch => .42f, Move.Ultimate => .62f, Move.Dash => .178f, _ => 0
+                    Move.Punch => .42f, Move.Ultimate => .62f, Move.Dash => .178f, _ => 0
                 };
                 if (action == Move.Swing) h.Chain = phase;
                 if (action == Move.Charge) h.Charge = Min(age, Fighter.ChargeTime);

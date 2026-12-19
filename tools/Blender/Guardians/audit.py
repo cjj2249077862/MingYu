@@ -49,7 +49,10 @@ def inspect(role):
         assert tuple(action.frame_range)==(0.,float(take.last))
         if take.contact:
             assert action.pose_markers['Contact'].frame==take.contact
-            assert action.pose_markers['Release'].frame==take.launch
+            if take.launch:
+                assert action.pose_markers['Release'].frame==take.launch
+            else:
+                assert 'Release' not in action.pose_markers
         prev={}
         for k in range(take.last+1):
             scene.frame_set(k)

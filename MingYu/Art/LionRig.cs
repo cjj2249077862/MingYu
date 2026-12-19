@@ -82,7 +82,7 @@ sealed class LionRig
         player.Seek(clip.Time, true, true);
         layers.Pose(h,move,dt,reset);
         float elapsed = time-started;
-        if (h.Action is Move.Swing or Move.Heavy or Move.Pull or Move.Punch or Move.Ultimate or Move.Dash)
+        if (h.Action is Move.Swing or Move.Heavy or Move.Punch or Move.Ultimate or Move.Dash)
             elapsed = Math.Max(elapsed,h.Age);
         if (elapsed < duration)
         {

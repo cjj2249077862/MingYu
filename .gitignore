@@ -3,6 +3,10 @@
 /output/playtest/
 /鸣狱.exe
 
+# 只保留在本机、禁止纳入公开仓库的反馈原文与协作草案
+/MingYu/玩家反馈/
+/mywork/
+
 # 编辑器与系统生成的文件
 .vs/
 .idea/

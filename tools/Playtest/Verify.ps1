@@ -1,12 +1,27 @@
 # Test our zip from its own copy. Both storage and .NET lookup are isolated.
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.13')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.4.2')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $archive = Join-Path $root "output/playtest/MingYu-$Version-Win64.zip"
+$title = [regex]::Match([IO.File]::ReadAllText((Join-Path $root 'MingYu/project.godot')), '(?m)^config/name="([^"]+)"').Groups[1].Value
 $run = Join-Path $root ('output/runtime-check/portable-' + [guid]::NewGuid().ToString('N').Substring(0,12))
 $dest = Join-Path $run 'New Folder'
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
 Write-Output "Testing under $dest"
+# Reject archives whose non-ASCII entry names cannot be decoded. The 0.1.x
+# packages written with UTF8Encoding(false) lacked the ZIP UTF-8 name flag.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::OpenRead($archive)
+try {
+    $topFolders = @($zip.Entries | ForEach-Object { ($_.FullName -replace '\\','/').Split('/')[0] } | Sort-Object -Unique)
+    $gameExe = "$title $Version/$title.exe"
+    if ($topFolders.Count -ne 1 -or $topFolders[0] -ne "$title $Version" -or
+        !($zip.Entries | Where-Object { ($_.FullName -replace '\\','/') -eq $gameExe })) {
+        throw "ZIP folder or executable name could not be decoded: $($topFolders -join ', ')"
+    }
+} finally {
+    $zip.Dispose()
+}
 Expand-Archive -LiteralPath $archive -DestinationPath $dest
 # The private .NET runtime also contains createdump.exe. Only the game
 # executable lives at the top level next to the project pack.
@@ -53,6 +68,48 @@ try {
     $sevenRooms = [version]$Version -ge [version]'0.1.7'
     $lastRoute = if ($sevenRooms) { 7 } else { 3 }
     $checks = @('MINGYU checks failed: 0') + @(0..$lastRoute | ForEach-Object { "ROUTE $_ WIN" })
+    if ([version]$Version -ge [version]'0.3.0') {
+        $checks += @(
+            'EXPEDITION Soul seed=18 style=0 WIN', 'EXPEDITION Orbit seed=19 style=0 WIN',
+            'EXPEDITION Mountain seed=20 style=0 WIN', 'EXPEDITION Soul seed=23 style=1 WIN',
+            'EXPEDITION Orbit seed=29 style=2 WIN')
+    }
+    if ([version]$Version -ge [version]'0.4.0') {
+        $checks += @(
+            'PASS clear beat: whole-world slow lasts 1.00s plus 0.25s recovery',
+            'PASS health curve: real 220 blade restored',
+            'PASS overhead bars: boss health and stance match at double width and thicker',
+            'PASS boss activation: B practice and all three expedition boss sites awaken',
+            'PASS boss rush: lane-closing lunge from 7m hits 130', 'PASS boss verdict: heavy finisher deals 180',
+            'PASS wheel storm: guard cannot stop six tracking swords',
+            'PASS linked cue live awakened king:')
+    }
+    if ([version]$Version -ge [version]'0.4.0' -and [version]$Version -lt [version]'0.4.2') {
+        $checks += 'PASS staged waves: later forward stations are held'
+    }
+    if ([version]$Version -ge [version]'0.4.1') {
+        $checks += @(
+            'PASS R wind-up inhales every light enemy within its reach to the bell; pike, elite and outside light stay put; no early damage',
+            'PASS R releases once for 312, kills the inhaled light trio, leaves the outside blade and keeps one hit stop plus one release and one impact kick',
+            'PASS wide R matches the 8.75m wave and inhales its outer marked victims; four marks reset E',
+            'PASS ultimate beat holds at 34% for 0.16s, eases back in 0.10s and always restores 100%',
+            'PASS R contact starts one 34% launch beat on the first body, stamps only targets already hit and adds the contact camera kick',
+            'PASS during the beat the hero and shockwave keep full speed; only launched-body presentation time runs at 34%',
+            'PASS linked cue glyphs: one blade per committed hit, wider rows for triple, larger hotter follow-up seal',
+            'PASS linked cue live elite: captain thrust shows 1/2, handoff and follow sweep keep 2/2; one two-tick follow-up sound',
+            'PASS linked cue live awakened king: Rain stays unmarked and silent; real Triple advances 1/3 -> handoff 2/3 -> 3/3 with two follow-up sounds, clears after Verdict')
+    }
+    if ([version]$Version -ge [version]'0.4.3') {
+        $checks += @(
+            'PASS expedition density: normals 20-32, elites 22-30, in 4-6 advancing squads',
+            'PASS advancing waves: next pack waits for the hero to advance, then materialises already hostile (no idle-on-screen guard radius)',
+            'PASS streets: different entries and side formations for all twenty routes',
+            'PASS pace: normal and elite offers cover all ten arenas')
+    } elseif ([version]$Version -ge [version]'0.4.2') {
+        $checks += @(
+            'PASS expedition density: normals 20-32, elites 22-30, in thick forward squads',
+            'PASS advancing waves: next pack waits for the hero to advance, then materialises already hostile (no idle-on-screen guard radius)')
+    }
     Test-PlaytestRun 'checks' @('--headless','--quit-after','5','--','--qa-check') $checks
     $hostLog = [IO.File]::ReadAllText($trace)
     if (!$hostLog.Contains('Executing as a self-contained app') -or
@@ -61,14 +118,18 @@ try {
     $window = @('--windowed','--position','-6000,-5000','--resolution','1280x720')
     Test-PlaytestRun 'title' ($window + @('--quit-after','100')) @('Godot Engine','OpenGL')
     $tourChecks = @('CROWD PASS','PRACTICE PASS','GUARD PASS','COUNTER PASS normal','COUNTER PASS gold','COUNTER PASS break','TOUR PASS')
-    if ($sevenRooms) {
+    if ([version]$Version -ge [version]'0.3.0') {
+        $tourChecks += @('FIELD PASS','NIGHT PASS','NIGHT CAMPAIGN PASS',
+            'SCHOOLS PASS branching expedition / one reward per room / seal then school / walk-in elite exit in',
+            'LIVE RUN Orbit WIN', 'TOUR PASS title-click / pause / branching doors / single reward x7 / eight rooms / boss win / replay')
+    } elseif ($sevenRooms) {
         $tourChecks += @('FIELD PASS','NIGHT PASS','NIGHT CAMPAIGN PASS','UI Win room 7')
     } else {
         $tourChecks += 'UI Win room 5'
     }
     Test-PlaytestRun 'tour' ($window + @('--quit-after','4800','--','--qa-tour',('"' + $run + '"'))) $tourChecks
     Test-PlaytestRun 'combat' ($window + @('--fixed-fps','60','--quit-after','900','--','--qa-combat',('"' + $run + '"'))) @(
-        'TAKE 3 frame=582 hits=21 kills=6 life=900','TAKE 4 frame=738 hits=12 kills=12 life=900','COMBAT TOUR PASS')
+        'TAKE 3 frame=582 hits=14 kills=6 life=900','TAKE 4 frame=736 hits=12 kills=12 life=900','COMBAT TOUR PASS')
     if ([version]$Version -ge [version]'0.1.5') {
         $tour = [IO.File]::ReadAllText((Join-Path $run 'tour.log'))
         if (!$tour.Contains('ARTS PASS') -or !$tour.Contains('SCHOOLS PASS')) { throw 'Missing trial or mixed reward checks' }
@@ -80,6 +141,21 @@ try {
         Test-PlaytestRun 'market' ($window + @('--fixed-fps','60','--quit-after','2100','--','--qa-market',('"' + $run + '"'))) @(
             'MARKET Crossroads','MARKET LanternRow','MARKET SealedCourt','MARKET Bridgehead','MARKET Causeway',
             'MARKET AgainstFlow','MARKET SpiritMarket','MARKET Playhouse','MARKET Stairway','MARKET TOUR PASS')
+    }
+    if ([version]$Version -ge [version]'0.2.0') {
+        $world = Join-Path $run 'world'
+        $break = Join-Path $run 'break'
+        New-Item -ItemType Directory -Path $world,$break -Force | Out-Null
+        Test-PlaytestRun 'world' ($window + @('--fixed-fps','60','--quit-after','1800','--','--qa-world',('"' + $world + '"'))) @(
+            'WORLD TOUR PASS ten halls / thirty stations')
+        Test-PlaytestRun 'break' ($window + @('--fixed-fps','60','--quit-after','1200','--','--qa-break',('"' + $break + '"'))) @(
+            'BREAK crate damaged health=34/120','BREAK crate destroyed alive=False health=0',
+            'BREAK TOUR PASS intact / damaged / shattered')
+        $worldShots = @(Get-ChildItem -LiteralPath $world -File -Filter 'real-world-*.png')
+        $breakShots = @(Get-ChildItem -LiteralPath $break -File -Filter 'real-map-crate-*.png')
+        if ($worldShots.Count -ne 30 -or $breakShots.Count -ne 3) {
+            throw "Expected 30 world and 3 break screenshots, got $($worldShots.Count) and $($breakShots.Count)"
+        }
     }
 }
 finally {

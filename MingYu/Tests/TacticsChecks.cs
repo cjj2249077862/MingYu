@@ -11,33 +11,47 @@ static partial class FieldChecks
         var compact = new Battle(274);
         compact.Begin(Rooms.Siege, training: true);
         compact.ArrangeCrowd(CrowdDrill.Compact);
-        bool same = true, directions = true;
-        for (int i = 0; i < 4; i++)
+        expect(bridge.Field.Expanded && compact.Field.Fixed && compact.Field == Battlefield.Small &&
+            bridge.Doors.Count == 6 && compact.Doors.Count == 6 &&
+            bridge.Doors.Select(d => d.role).SequenceEqual(compact.Doors.Select(d => d.role)),
+            "T starts on the expanded bridgehead while T -> 4 keeps the original compact formation");
+        int[] sizes = [6, 8, 10, 12];
+        bool counts = true, spread = true, safePosts = true;
+        for (int wave = 0; wave < sizes.Length; wave++)
         {
             var spots = bridge.Doors.Select(d => d.point).ToArray();
-            same &= spots.Length == 6 + i * 2 && bridge.Doors.Select(d => d.role)
-                .SequenceEqual(compact.Doors.Select(d => d.role));
-            int sides = spots.Select(p => MathF.Abs(p.X) > MathF.Abs(p.Y) ? Math.Sign(p.X) : Math.Sign(p.Y) * 2)
-                .Distinct().Count();
-            directions &= sides == i + 1;
-            foreach (var b in new[] { bridge, compact })
+            counts &= spots.Length == sizes[wave];
+            safePosts &= spots.All(p => bridge.FreePosition(p, .5f));
+            int regions = spots.Select(p =>
             {
-                b.SpawnIn = 0;
-                b.Step(Dt, new());
-                b.Foes.Clear();
-                b.Step(Dt, new());
-            }
+                int best = 0; float d = float.PositiveInfinity;
+                for (int k = 0; k < bridge.Field.Plan.Posts.Length; k++)
+                {
+                    float dd = p.DistanceSquaredTo(bridge.Field.Plan.Posts[k]);
+                    if (dd < d) { d = dd; best = k; }
+                }
+                return best;
+            }).Distinct().Count();
+            spread &= regions >= Math.Min(3, bridge.Field.Plan.Posts.Length);
+            bridge.SpawnIn = 0;
+            bridge.Step(Dt, new());
+            counts &= bridge.Foes.Count == sizes[wave];
+            bridge.Foes.Clear();
+            bridge.Step(Dt, new());
         }
-        expect(same && directions, "T and 4 keep 6/8/10/12 foes and progress from one to four fronts");
+        expect(counts && spread && safePosts,
+            "expanded T waves keep 6/8/10/12 foes and distribute them across several entry, corner and end posts");
         var a = new Battle(32);
         a.Begin(2);
         var c = new Battle(32);
         c.Begin(2, true);
-        expect(a.Doors.All(d => Math.Abs(d.point.X) > 10) && c.Doors.All(d => Math.Abs(d.point.Y) > 6),
-            "lantern lane opens from one street, sealed court from opposing gates");
+        expect(a.Field.Plan.Rects.Length >= 4 && c.Field.Plan.Rects.Length >= 4 &&
+            a.Field.Plan.Area > 1800 && c.Field.Plan.Area > 1800 && a.Field.Plan.Posts.Length >= 4,
+            "lantern lane and sealed court each use their own large multi-rect footprint and spawn posts");
         a.Begin(4); c.Begin(4, true);
-        expect(a.Doors.All(d => d.point.Y < -10) && c.Doors.All(d => d.point.X * d.point.Y > 0),
-            "causeway starts from the north, hard route from two diagonals");
+        expect(a.Field.Plan.Width >= 50 && c.Field.Plan.Depth >= 44 &&
+            a.Field.Plan.Posts.All(p => a.FreePosition(p, .5f)),
+            "causeway and against-flow each have an expanded connected floor with safe marked posts");
 
         bool safe = true, inBounds = true;
         foreach (var (stage, hard) in Routes.Where(r => r.stage < 5))
@@ -75,6 +89,8 @@ static partial class FieldChecks
         var right = Add(b, Role.Blade, 5, 1);
         Add(b, Role.Blade, 5);
         for (int i = 0; i < 15; i++) b.Step(Dt, new());
+        if (!(left.Pos.Y < -1.1f && right.Pos.Y > 1.1f && left.Pos.X < 5 && right.Pos.X < 5))
+            GD.PrintErr($"MAP footwork debug left={left.Pos} right={right.Pos} state={left.Intent}/{right.Intent} moving={left.Moving}/{right.Moving}");
         expect(left.Pos.Y < -1.1f && right.Pos.Y > 1.1f && left.Pos.X < 5 && right.Pos.X < 5,
             "crowded blades peel to both sides while closing");
         b = Empty();
@@ -108,6 +124,8 @@ static partial class FieldChecks
         for (int i = 0; i < 19; i++) b.Step(Dt, new());
         bool angle = Math.Abs(elite.Pos.Y) > .1f;
         for (int i = 0; i < 190 && elite.Attack != Strike.Follow; i++) b.Step(Dt, new());
+        if (!angle || elite.Attack != Strike.Follow || elite.Duration != .49f)
+            GD.PrintErr($"MAP elite debug angle={angle} pos={elite.Pos} attack={elite.Attack} duration={elite.Duration} intent={elite.Intent}");
         expect(angle && elite.Attack == Strike.Follow && elite.Duration == .49f,
             "elite pressures diagonally before the original two-hit sequence");
     }

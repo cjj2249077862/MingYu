@@ -8,6 +8,7 @@ sealed class FightView
     readonly Node3D root = new();
     readonly ArenaGallery scenery;
     readonly DriftingLeaves leaves;
+    readonly JourneyGates journeyGates;
     readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, KeepAspect = Camera3D.KeepAspectEnum.Width, Size = 27, Near = 11, Far = 48 };
     readonly LionRig hero;
     readonly GuardCast guards;
@@ -36,6 +37,7 @@ sealed class FightView
         parent.AddChild(root);
         StreetLight.Install(root);
         scenery = new(root);
+        journeyGates = new(root);
         leaves = new(root);
         scenery.Show(Battlefield.Dojo);
         guards = new(root);
@@ -48,6 +50,7 @@ sealed class FightView
     {
         hero.Reset();
         guards.Clear();
+        journeyGates.Clear();
         camera.Size = FollowCamera.Width;
         drift = new(0, -.48f);
         spirits?.Clear();
@@ -72,7 +75,13 @@ sealed class FightView
             Role.Elite => 3.95f, _ => 3.13f
         };
         var q = Project(e.Pos, height);
-        if (guards.Find(e) is GuardRig rig) q.Y = Min(q.Y,Pixel(rig.Crest).Y-12);
+        if (guards.Find(e) is GuardRig rig)
+        {
+            // The King's stacked health and stance bars are taller than a
+            // small mob's single bar, so keep both rows above his crest.
+            float clearance = e.Boss ? Hud.BossBarClearance : 12;
+            q.Y = Min(q.Y,Pixel(rig.Crest).Y-clearance);
+        }
         return q;
     }
     public Vector2? StaffPoint(Mob e) => guards.Find(e) is GuardRig rig ? Pixel(rig.Tip) : null;
@@ -94,8 +103,10 @@ sealed class FightView
         if (site.Site == Site.OldMarket && b.Formation != CrowdDrill.Compact)
             site = site with { Site = Site.Crossroads };
         scenery.Show(site);
+        scenery.SyncBreakables(b);
+        journeyGates.Draw(b);
         leaves.Draw(site, (float)b.WorldClock);
-        float worldDt = dt * b.SlowMotion.Rate;
+        float worldDt = dt * b.WorldRate;
         WorldTime += worldDt;
         StreetLight.Tick(WorldTime);
         GroundHit.Draw(b.WorldClock);
@@ -134,7 +145,6 @@ sealed class FightView
             case Move.Charge: motion = AttackPose.Charge(h); break;
             case Move.Heavy:
             case Move.Swing: motion = AttackPose.Slam(h); break;
-            case Move.Pull: motion = AttackPose.Pull(h); break;
             case Move.Punch when h.ReturnHit:
                 counter = CounterPose.WindUp(h.Age);
                 float push = counter.Extension;
@@ -164,7 +174,7 @@ sealed class FightView
         hero.Pose(h, clock, title, motion.Jump, Focus);
         if (title) { reach = 1.75f; lift = 1.19f; angle = .17f + .08f * Sin(t * 1.4f); tilt = .85f; }
         else if (hero.Running > 0 && h.Counter <= 0 &&
-            (h.Action == Move.Free || h.Action is Move.Swing or Move.Charge or Move.Pull or Move.Ultimate ||
+            (h.Action == Move.Free || h.Action is Move.Swing or Move.Charge or Move.Ultimate ||
              h.Action == Move.Punch && !h.ReturnHit))
         {
             // Gather a trailing bell during wind-up. The original trajectories

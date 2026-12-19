@@ -38,13 +38,14 @@ static partial class NightChecks
         var b = new Battle(279);
         b.Begin(Rooms.Fork, training: true);
         var towers = b.Foes.ToArray();
-        b.Player.Pos = new(0, -1.93f);
         var tower = towers[1];
-        b.Step(Dt, new(Vector2.Zero, tower.Pos, Q: true));
-        Wait(b, 24);
+        b.Player.Pos = tower.Pos + new Vector2(0, -2.45f);
+        b.Player.Energy = 4;
+        b.Step(Dt, new(Vector2.Zero, tower.Pos, R: true));
+        Wait(b, 30);
         expect(towers.Length == 3 && towers.All(t => t.Lamp && !t.Light)
-            && tower.Health - tower.Life == 30 && tower.Pos == LanternRite.Shrines[1] && tower.Kick == Vector2.Zero,
-            "chain hits a stationary lantern without moving it");
+            && tower.Health - tower.Life == 312 && tower.Pos == LanternRite.Shrines[1] && tower.Kick == Vector2.Zero,
+            "ultimate hits a stationary lantern without dragging it");
         bool anchored = true, capped = true, warned = true;
         for (int j = 0; j < 1320; j++)
         {

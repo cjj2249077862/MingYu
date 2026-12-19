@@ -60,7 +60,7 @@ sealed class GuardMotion
     {
         // A linked attack can enter its next windup 60 ms after this hit.
         // Keep the direction of the swing that actually met the bell.
-        injury = foe.Boss && foe.Attack == Strike.Follow ? "Turned" : "Repelled";
+        injury = foe.Boss && foe.Attack is Strike.Follow or Strike.Verdict ? "Turned" : "Repelled";
         hurtAt = time;
     }
 

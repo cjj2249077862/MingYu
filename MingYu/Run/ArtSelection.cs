@@ -13,18 +13,13 @@ public partial class Main
 
     void StartArt(Art art, bool trial, int rank = Disciplines.Limit)
     {
-        Begin(trial ? Rooms.Siege : 1, practice: trial, fresh: true);
-        if (trial) Fight.ArrangeTrial(art, rank);
-        else Fight.Player.Arts.Learn(art);
+        if (!trial) { StartExpedition(art); return; }
+        Begin(Rooms.Siege, practice: true, fresh: true);
+        Fight.ArrangeTrial(art, rank);
     }
 
     bool ArtKey(Key k)
     {
-        if (Page == Screen.Schools && !ChoosingTrial && k == Key.Key0)
-        {
-            Select(Choice.Original);
-            return true;
-        }
         if ((Page == Screen.Pick && Rooms.GivesRank(Fight.Stage) || Page == Screen.Pause)
             && Fight.Player.Arts.Active && k is Key.Left or Key.Right)
         {
